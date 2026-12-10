@@ -2193,6 +2193,9 @@ function TierRow({
             )
           }
         />
+        <span className="tier-item-count">
+          {tierItems.length} {tierItems.length === 1 ? 'item' : 'items'}
+        </span>
 
         <label
           className="color-control"

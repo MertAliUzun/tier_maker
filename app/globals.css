@@ -1586,11 +1586,17 @@ body {
 .tier-label input:not(.color-input) {
   width: calc(100% - 4px);
   padding: 5px 3px;
-  border-radius: 7px;
-  background: color-mix(in srgb, #ffffff 20%, transparent);
-  transition: background 150ms ease;
+  border-radius: 0;
+  background: transparent;
 }
-.tier-label input:not(.color-input):focus { background: color-mix(in srgb, #ffffff 34%, transparent); }
+.tier-label input:not(.color-input):focus { background: transparent; }
+.tier-item-count {
+  margin-top: 3px;
+  color: color-mix(in srgb, #142019 72%, transparent);
+  font-size: 10px;
+  font-weight: 650;
+  line-height: 1.2;
+}
 .tier-grip, .remove-tier, .color-control {
   border: 1px solid color-mix(in srgb, #17201d 15%, transparent);
   box-shadow: 0 2px 6px color-mix(in srgb, #17201d 12%, transparent);
@@ -1662,12 +1668,12 @@ body {
   background: var(--ui-panel);
 }
 .drop-hint { align-self: center; color: var(--ui-muted); font-size: 12px; }
-.image-item { border-radius: 10px; box-shadow: 0 4px 12px color-mix(in srgb, #000000 20%, transparent); }
+.image-item { border-radius: 0; box-shadow: 0 4px 12px color-mix(in srgb, #000000 20%, transparent); }
 .text-item {
   min-width: 88px;
   height: 62px;
   border: 1px solid var(--ui-line);
-  border-radius: 10px;
+  border-radius: 0;
   background: var(--ui-surface);
   color: var(--ui-text);
   box-shadow: 0 2px 5px color-mix(in srgb, var(--ui-text) 6%, transparent);
@@ -1764,6 +1770,7 @@ body {
   background: var(--ui-surface);
 }
 .import-option:hover { border-color: color-mix(in srgb, var(--ui-accent) 45%, var(--ui-line)); background: var(--ui-surface); }
+.manual-option { margin-top: 9px; }
 .import-option-icon { width: 32px; height: 32px; border-radius: 9px; background: var(--ui-panel); color: var(--ui-muted); }
 .import-option-header { gap: 10px; margin-bottom: 11px; }
 .import-option-header h4 { font-size: 13px; }
