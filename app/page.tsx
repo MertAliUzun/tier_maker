@@ -764,9 +764,13 @@ if (overId === "trash-drop-zone") {
   }
 
   const addManualGame = (item: Item) => {
-    setImages((current) => current.some((existing) => existing.id === item.id)
+    const selectedGame: Item = {
+      ...item,
+      image: `https://cdn.cloudflare.steamstatic.com/steam/apps/${encodeURIComponent(item.id)}/library_600x900.jpg`,
+    };
+    setImages((current) => current.some((existing) => existing.id === selectedGame.id)
       ? current
-      : [...current, item]);
+      : [...current, selectedGame]);
     setManualGameName("");
     setManualError("");
   };
