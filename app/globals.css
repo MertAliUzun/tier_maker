@@ -1372,36 +1372,36 @@ body {
 }
 
 .app {
-  --ui-bg: #f2f4f1;
+  --ui-bg: #f2f1ed;
   --ui-surface: #ffffff;
-  --ui-panel: #f7f9f7;
-  --ui-line: #dce3dd;
-  --ui-text: #17201d;
-  --ui-muted: #69766f;
-  --ui-accent: #b8d83c;
-  --ui-accent-ink: #1a2412;
+  --ui-panel: #fafaf8;
+  --ui-line: #e3e3dd;
+  --ui-text: #1b1d1c;
+  --ui-muted: #747772;
+  --ui-accent: #4f8fe8;
+  --ui-accent-ink: #ffffff;
   min-height: 100vh;
   background: var(--ui-bg);
   color: var(--ui-text);
 }
 
 .app.dark {
-  --background: #0d1110;
-  --foreground: #f1f5f2;
-  --card: #151b19;
-  --card-foreground: #f1f5f2;
-  --border: #29332e;
-  --primary: #d7f35f;
-  --primary-foreground: #151b11;
-  --muted-foreground: #98a69f;
-  --ui-bg: #0d1110;
-  --ui-surface: #151b19;
-  --ui-panel: #111715;
-  --ui-line: #29332e;
-  --ui-text: #f1f5f2;
-  --ui-muted: #98a69f;
-  --ui-accent: #d7f35f;
-  --ui-accent-ink: #151b11;
+  --background: #0f1115;
+  --foreground: #f1f3f5;
+  --card: #17191f;
+  --card-foreground: #f1f3f5;
+  --border: #292d35;
+  --primary: #78a9f2;
+  --primary-foreground: #111318;
+  --muted-foreground: #969ca7;
+  --ui-bg: #0f1115;
+  --ui-surface: #17191f;
+  --ui-panel: #121419;
+  --ui-line: #292d35;
+  --ui-text: #f1f3f5;
+  --ui-muted: #969ca7;
+  --ui-accent: #78a9f2;
+  --ui-accent-ink: #111318;
   background: var(--ui-bg);
   color: var(--ui-text);
 }
@@ -1573,16 +1573,32 @@ body {
   border-radius: 14px;
   transition: box-shadow 160ms ease;
 }
-.tier-row.tier-drop-target { box-shadow: 0 0 0 2px var(--ui-accent); }
+.tier-row.tier-drop-target { box-shadow: none; }
 .tier-label {
   align-self: stretch;
-  width: 72px;
-  min-width: 72px;
+  width: 78px;
+  min-width: 78px;
   min-height: 132px;
-  padding: 30px 4px 32px;
+  padding: 34px 6px 34px;
   border-radius: 13px 0 0 13px;
-  box-shadow: inset -1px 0 0 color-mix(in srgb, #ffffff 22%, transparent);
+  box-shadow: inset -1px 0 0 color-mix(in srgb, #ffffff 24%, transparent);
 }
+.tier-label input:not(.color-input) {
+  width: calc(100% - 4px);
+  padding: 5px 3px;
+  border-radius: 7px;
+  background: color-mix(in srgb, #ffffff 20%, transparent);
+  transition: background 150ms ease;
+}
+.tier-label input:not(.color-input):focus { background: color-mix(in srgb, #ffffff 34%, transparent); }
+.tier-grip, .remove-tier, .color-control {
+  border: 1px solid color-mix(in srgb, #17201d 15%, transparent);
+  box-shadow: 0 2px 6px color-mix(in srgb, #17201d 12%, transparent);
+  backdrop-filter: blur(8px);
+}
+.tier-grip { top: 7px; left: 7px; width: 23px; height: 23px; border-radius: 7px; }
+.remove-tier { top: 7px; right: 7px; width: 23px; height: 23px; border-radius: 7px; }
+.color-control { bottom: 7px; width: 27px; height: 24px; border-radius: 7px; }
 .tier-label input:not(.color-input) {
   width: 100%;
   padding: 0 3px;
@@ -1631,6 +1647,8 @@ body {
   box-shadow: none;
 }
 .remove-tier:hover { transform: scale(1.05); }
+.app.dark .add-text button { background: var(--ui-panel); color: var(--ui-accent); border-color: var(--ui-line); }
+.app.dark .add-text button:hover { background: var(--ui-bg); border-color: var(--ui-accent); }
 .drop-zone {
   align-content: flex-start;
   align-items: flex-start;
@@ -1684,7 +1702,21 @@ body {
 .pool-card { display: flex; flex-direction: column; gap: 14px; }
 .pool-header { align-items: center; gap: 12px; }
 .pool-header h3 { margin-bottom: 0; font-size: 18px; }
-.pool-header-actions { align-items: flex-end; gap: 6px; }
+.pool-header-actions { align-items: flex-end; gap: 7px; }
+.pool-layout-toggle {
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--ui-line);
+  border-radius: 9px;
+  background: var(--ui-panel);
+  color: var(--ui-text);
+  font-size: 11px;
+  font-weight: 650;
+  transition: border-color 150ms ease, background 150ms ease;
+}
+.pool-layout-toggle:hover { border-color: var(--ui-accent); background: color-mix(in srgb, var(--ui-accent) 8%, var(--ui-panel)); }
+.content-grid.unranked-bottom { grid-template-columns: minmax(0, 1fr); }
+.content-grid.unranked-bottom .pool-card { grid-column: 1; }
 .pool-count { color: var(--ui-muted); }
 .clear-unranked-button {
   height: 30px;

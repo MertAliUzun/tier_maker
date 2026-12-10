@@ -296,6 +296,7 @@ export default function Page() {
 
   const [rankedQuery, setRankedQuery] = useState('')
   const [unrankedQuery, setUnrankedQuery] = useState('')
+  const [unrankedPosition, setUnrankedPosition] = useState<'side' | 'bottom'>('side')
   const [activeId, setActiveId] = useState<string | null>(null)
 
   const textRef = useRef<HTMLInputElement>(null)
@@ -1538,7 +1539,7 @@ if (overId === "trash-drop-zone") {
             </div> 
           </div>
 
-          <div className="content-grid">
+          <div className={`content-grid unranked-${unrankedPosition}`}>
             <section className="board-card">
               <div className="board-heading">
                 <div>
@@ -1652,6 +1653,15 @@ if (overId === "trash-drop-zone") {
                 </div>
 
                 <div className="pool-header-actions">
+                  <button
+                    className="pool-layout-toggle"
+                    type="button"
+                    onClick={() => setUnrankedPosition((position) => position === 'side' ? 'bottom' : 'side')}
+                    aria-label={`Move unranked section to the ${unrankedPosition === 'side' ? 'bottom' : 'side'} of the ranked board`}
+                    title={`Move to ${unrankedPosition === 'side' ? 'bottom' : 'side'} of ranked board`}
+                  >
+                    {unrankedPosition === 'side' ? 'Move below board' : 'Move beside board'}
+                  </button>
                   <span className="pool-count">
                     {unranked.length}{' '}
                     items
@@ -2118,7 +2128,6 @@ function TierRow({
 
   const {
     setNodeRef: setDropRef,
-    isOver,
   } = useDroppable({
     id: `tier-drop-${tier.id}`,
   })
@@ -2145,13 +2154,7 @@ function TierRow({
     <div
       ref={setNodeRef}
       style={rowStyle}
-      className={
-        `tier-row ${
-          isOver
-            ? 'tier-drop-target'
-            : ''
-        }`
-      }
+      className="tier-row"
       {...attributes}
     >
       <div
