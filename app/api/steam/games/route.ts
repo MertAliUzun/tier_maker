@@ -5,6 +5,34 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
 
     // ==========================================
+    // GAME TITLE SUGGESTIONS
+    // ==========================================
+    if (body.mode === "search") {
+      const gameName = typeof body.gameName === "string" ? body.gameName.trim() : "";
+      if (gameName.length < 2 || gameName.length > 100) {
+        return NextResponse.json({ items: [] });
+      }
+
+      const searchUrl = `https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(gameName)}&l=english&cc=us`;
+      const searchResponse = await fetch(searchUrl, {
+        headers: { "User-Agent": "Mozilla/5.0" },
+        cache: "no-store",
+      });
+      if (!searchResponse.ok) {
+        return NextResponse.json({ message: "Failed to search Steam." }, { status: 502 });
+      }
+
+      const searchData = await searchResponse.json();
+      const items = (searchData?.items ?? []).slice(0, 8).map((game: { id: number; name: string; tiny_image?: string }) => ({
+        id: String(game.id),
+        label: game.name,
+        ...(game.tiny_image ? { image: game.tiny_image } : {}),
+        tierId: null,
+      }));
+      return NextResponse.json({ items });
+    }
+
+    // ==========================================
     // MANUAL GAME IMPORT
     // ==========================================
       if (body.mode === "manual") {

@@ -2,6 +2,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import useSWR from 'swr'
 import {
   DndContext,
   DragEndEvent,
@@ -117,8 +118,28 @@ export default function Page() {
   const [steamLoading, setSteamLoading] = useState(false);
   const [steamError, setSteamError] = useState("");
   const [manualGameName, setManualGameName] = useState("");
-  const [manualLoading, setManualLoading] = useState(false);
+  const [debouncedGameName, setDebouncedGameName] = useState("");
   const [manualError, setManualError] = useState("");
+
+  useEffect(() => {
+    const timeout = window.setTimeout(() => setDebouncedGameName(manualGameName.trim()), 300);
+    return () => window.clearTimeout(timeout);
+  }, [manualGameName]);
+
+  const { data: gameSearchData, isLoading: manualLoading, error: gameSearchError } = useSWR(
+    debouncedGameName.length >= 2 ? ["/api/steam/games", debouncedGameName] : null,
+    async ([url, gameName]: [string, string]) => {
+      const response = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode: "search", gameName }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || "Game search failed.");
+      return data as { items: Item[] };
+    },
+    { keepPreviousData: false, revalidateOnFocus: false }
+  );
   const [myAnimeProfile, setMyAnimeProfile] = useState('')
   const [myAnimeLoading, setMyAnimeLoading] = useState(false)
   const [myAnimeError, setMyAnimeError] = useState('')
@@ -742,55 +763,12 @@ if (overId === "trash-drop-zone") {
     }
   }
 
-  const importManualGame = async () => {
-    if (!manualGameName.trim()) return;
-  
+  const addManualGame = (item: Item) => {
+    setImages((current) => current.some((existing) => existing.id === item.id)
+      ? current
+      : [...current, item]);
+    setManualGameName("");
     setManualError("");
-    setManualLoading(true);
-  
-    try {
-      const response = await fetch("/api/steam/games", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          mode: "manual",
-          gameName: manualGameName.trim(),
-        }),
-      });
-  
-      const data = await response.json();
-  
-      if (!response.ok) {
-        setManualError(
-          data.message ||
-            data.error ||
-            "Game import failed."
-        );
-        return;
-      }
-  
-      const item: Item = data.item;
-  
-      // Mevcut oyunların yanına ekle
-      setImages((prev) => {
-        // Aynı oyun zaten varsa tekrar ekleme
-        if (prev.some((existing) => existing.id === item.id)) {
-          return prev;
-        }
-  
-        return [...prev, item];
-      });
-  
-      // Input'u temizle
-      setManualGameName("");
-    } catch (error) {
-      console.error(error);
-      setManualError("Failed to import game.");
-    } finally {
-      setManualLoading(false);
-    }
   };
 
   const importMyAnimeList = async () => {
@@ -1903,52 +1881,50 @@ if (overId === "trash-drop-zone") {
   <div className="manual-import-row">
     <div className="manual-import-form">
       <input
-        type="text"
+        type="search"
+        role="combobox"
+        aria-label="Search Steam games by title"
+        aria-expanded={Boolean(manualGameName.trim())}
+        aria-controls="manual-game-results"
+        aria-autocomplete="list"
         value={manualGameName}
         onChange={(e) => {
           setManualGameName(e.target.value);
           setManualError("");
         }}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") {
-            importManualGame();
-          }
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229)) return;
+          if (event.key === "Enter") event.preventDefault();
         }}
-        placeholder="Game name"
+        placeholder="Search games by title"
       />
-
-      <button
-        onClick={importManualGame}
-        disabled={
-          manualLoading ||
-          !manualGameName.trim()
-        }
-      >
-        {manualLoading ? (
-          <>
-            <span className="steam-spinner" />
-            Searching...
-          </>
-        ) : (
-          <>
-            <span>+</span>
-            Add
-          </>
-        )}
-      </button>
     </div>
-
-    <TrashDropZone
-      activeId={activeId}
-      tiers={tiers}
-    />
+    <TrashDropZone activeId={activeId} tiers={tiers} />
   </div>
 
-  {manualError && (
-    <p className="steam-error">
-      {manualError}
-    </p>
+  {manualGameName.trim().length > 0 && (
+    <div id="manual-game-results" className="manual-game-results" role="listbox" aria-label="Steam game search results">
+      {manualGameName.trim().length < 2 ? (
+        <p className="manual-game-search-hint">Type at least 2 characters to search Steam.</p>
+      ) : manualLoading ? (
+        <p className="manual-game-search-hint"><span className="steam-spinner" /> Searching Steam games…</p>
+      ) : gameSearchError ? (
+        <p className="manual-game-search-hint" role="status">{gameSearchError.message}</p>
+      ) : gameSearchData?.items.length ? (
+        gameSearchData.items.map((item) => (
+          <button key={item.id} type="button" className="manual-game-result" role="option" onClick={() => addManualGame(item)}>
+            {item.image ? <img src={item.image} alt="" loading="lazy" onError={(event) => { event.currentTarget.style.display = "none"; }} /> : <span className="manual-game-result-placeholder" aria-hidden="true"><Gamepad2 size={17} /></span>}
+            <span>{item.label}</span>
+            <Plus size={16} aria-hidden="true" />
+          </button>
+        ))
+      ) : debouncedGameName.length >= 2 ? (
+        <p className="manual-game-search-hint">No games found. Try another title.</p>
+      ) : null}
+    </div>
   )}
+
+  {manualError && <p className="steam-error">{manualError}</p>}
 </div>
 </div>
                 </>
