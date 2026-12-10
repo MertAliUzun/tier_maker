@@ -30,15 +30,14 @@ import {
   Moon,
   Palette,
   Plus,
-  RotateCcw,
   Search,
-  Share2,
   Sun,
   Type,
   Upload,
   X,
   Gamepad2,
   Trash2,
+  Download,
   Film,
   Clapperboard,
   Sparkles
@@ -1416,37 +1415,19 @@ if (overId === "trash-drop-zone") {
               <Layers3 />
             </span>
 
-            <span>
-              tierly
-            </span>
-
-            <span className="brand-dot" />
+            <span>tierly</span>
           </div>
 
           <div className="header-actions">
+            <span className="header-caption">Your personal ranking studio</span>
             <button
-              className="icon-button"
-              aria-label="Toggle dark mode"
-              onClick={() =>
-                setDark(!dark)
-              }
+              className="icon-button theme-toggle"
+              type="button"
+              aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'}
+              title={dark ? 'Switch to light theme' : 'Switch to dark theme'}
+              onClick={() => setDark(!dark)}
             >
-              {dark ? (
-                <Sun />
-              ) : (
-                <Moon />
-              )}
-            </button>
-
-            <button
-              className="icon-button"
-              aria-label="Share tier list"
-            >
-              <Share2 />
-            </button>
-
-            <button className="avatar">
-              JD
+              {dark ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
             </button>
           </div>
         </header>
@@ -1454,13 +1435,8 @@ if (overId === "trash-drop-zone") {
         <div className="workspace">
           <section className="intro">
             <div>
-              <h1>
-                Make your{' '}
-                <em>
-                  definitive
-                </em>{' '}
-                list.
-              </h1>
+              <h1>Make your definitive list.</h1>
+              <p>Rank the games, films, and favorites you care about.</p>
             </div>
           </section>
 
@@ -1537,8 +1513,8 @@ if (overId === "trash-drop-zone") {
 
             <div className="toolbar-actions">
               <label className="load-tier-button">
-                <span>↑</span>
-                Tier List Yükle
+                <Upload aria-hidden="true" size={15} />
+                Load list
 
                 <input
                   type="file"
@@ -1553,10 +1529,11 @@ if (overId === "trash-drop-zone") {
               </label>
               <button
                 className="save-tier-button"
+                type="button"
                 onClick={saveTierList}
               >
-                <span>↓</span>
-                Tier List'i Kaydet
+                <Download aria-hidden="true" size={15} />
+                Export list
               </button>
             </div> 
           </div>
@@ -1646,7 +1623,7 @@ if (overId === "trash-drop-zone") {
                 disabled={isCapturing}
               >
                 <span className="capture-button-icon">
-                  {isCapturing ? '⏳' : '↓'}
+                  <Download aria-hidden="true" size={15} />
                 </span>
 
                 <span>
@@ -1685,10 +1662,8 @@ if (overId === "trash-drop-zone") {
                     onClick={reset}
                     disabled={unranked.length === 0}
                   >
-                    <span className="clear-unranked-button-icon">
-                      🗑
-                    </span>
-                    <span>Clear All</span>
+                  <Trash2 aria-hidden="true" size={14} />
+                  <span>Clear all</span>
                   </button>
                 </div>
               </div>
@@ -1780,9 +1755,9 @@ if (overId === "trash-drop-zone") {
     {/* Steam */}
     <div className="import-option steam-option">
       <div className="import-option-header">
-        <div className="import-option-icon">
-          ♨
-        </div>
+                <div className="import-option-icon">
+                  <Gamepad2 aria-hidden="true" size={19} />
+                </div>
 
         <div>
           <h4>Steam</h4>
