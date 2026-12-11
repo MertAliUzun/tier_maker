@@ -1904,3 +1904,67 @@ body {
   .drop-zone { display: grid; grid-template-columns: repeat(5, 90px); width: max-content; flex: 0 0 auto; align-content: center; gap: 6px; }
   .drop-hint { grid-column: 1 / -1; }
 }
+
+@media (min-width: 1200px) and (max-width: 2099px) {
+  .content-grid.unranked-bottom .tier-row { width: fit-content; }
+  .content-grid.unranked-bottom .drop-zone {
+    display: grid;
+    grid-template-columns: repeat(10, 90px);
+    width: max-content;
+    flex: 0 0 auto;
+    align-content: center;
+    gap: 6px;
+  }
+}
+
+.board-heading {
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
+  align-items: center;
+  gap: 24px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--ui-line);
+}
+.board-heading-title { min-width: 0; }
+.board-heading-title h2 { font-size: clamp(19px, 2vw, 23px); text-wrap: balance; }
+.board-heading-actions { display: grid; min-width: 0; gap: 10px; }
+.board-heading-meta { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.board-heading .count-pill {
+  grid-column: auto;
+  grid-row: auto;
+  justify-self: start;
+  margin: 0;
+  white-space: nowrap;
+}
+.capture-button {
+  min-height: 38px;
+  height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 13px;
+  border: 1px solid color-mix(in srgb, var(--ui-accent) 55%, var(--ui-line));
+  border-radius: 11px;
+  background: var(--ui-accent);
+  color: var(--ui-accent-ink);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--ui-accent) 20%, transparent);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: transform 140ms ease, box-shadow 140ms ease, filter 140ms ease;
+}
+.capture-button:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.04); box-shadow: 0 7px 16px color-mix(in srgb, var(--ui-accent) 28%, transparent); }
+.capture-button:disabled { cursor: wait; opacity: 0.72; }
+.capture-button-icon { display: grid; place-items: center; }
+
+@media (max-width: 800px) {
+  .board-heading { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .board-heading-actions { gap: 9px; }
+}
+
+@media (max-width: 680px) {
+  .board-heading { padding-bottom: 13px; }
+  .board-heading-meta { gap: 8px; }
+  .board-heading .count-pill { font-size: 10px; }
+  .capture-button { padding-inline: 10px; font-size: 11px; }
+}

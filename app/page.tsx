@@ -1542,7 +1542,7 @@ if (overId === "trash-drop-zone") {
           <div className={`content-grid unranked-${unrankedPosition}`}>
             <section className="board-card">
               <div className="board-heading">
-                <div>
+                <div className="board-heading-title">
                   <span className="section-kicker">
                     THE BOARD ·{' '}
                     {modeLabel.toUpperCase()}
@@ -1556,33 +1556,44 @@ if (overId === "trash-drop-zone") {
                           ? 'My anime collection'
                           : 'My everyday essentials'}
                   </h2>
-
-                      
                 </div>
 
-                <div className="search-box ranked-search-box">
-                  <Search aria-hidden="true" />
-                  <input
-                    aria-label={`Search ${modeLabel.toLowerCase()} ranked items`}
-                    placeholder={
-                      mode === 'game'
-                        ? 'Search ranked games...'
-                        : mode === 'movie'
-                          ? 'Search ranked movies...'
-                          : mode === 'anime'
-                            ? 'Search ranked anime...'
-                            : 'Search ranked items...'
-                    }
-                    value={rankedQuery}
-                    onChange={(event) => setRankedQuery(event.target.value)}
-                  />
-                </div>
+                <div className="board-heading-actions">
+                  <div className="search-box ranked-search-box">
+                    <Search aria-hidden="true" />
+                    <input
+                      aria-label={`Search ${modeLabel.toLowerCase()} ranked items`}
+                      placeholder={
+                        mode === 'game'
+                          ? 'Search ranked games...'
+                          : mode === 'movie'
+                            ? 'Search ranked movies...'
+                            : mode === 'anime'
+                              ? 'Search ranked anime...'
+                              : 'Search ranked items...'
+                      }
+                      value={rankedQuery}
+                      onChange={(event) => setRankedQuery(event.target.value)}
+                    />
+                  </div>
 
-                <span className="count-pill">
-                  {ranked} ranked{' '}
-                  <span>/</span>{' '}
-                  {visibleItems.length}
-                </span>
+                  <div className="board-heading-meta">
+                    <span className="count-pill">
+                      {ranked} ranked <span>/</span> {visibleItems.length}
+                    </span>
+                    <button
+                      className="capture-button"
+                      type="button"
+                      onClick={captureTierList}
+                      disabled={isCapturing}
+                    >
+                      <span className="capture-button-icon">
+                        <Download aria-hidden="true" size={15} />
+                      </span>
+                      <span>{isCapturing ? 'Creating Image...' : 'Save as Image'}</span>
+                    </button>
+                  </div>
+                </div>
               </div>
               <div ref={tierListRef} className="tier-list">
                 <SortableContext
@@ -1610,28 +1621,16 @@ if (overId === "trash-drop-zone") {
                   )}
                 </SortableContext>
               </div>
-              <div className= "tier-list-bottom-buttons">
-              <button
-                className="add-tier"
-                onClick={addTier}
-              >
-                <Plus />
-                Add tier
-              </button>
-              <button
-                className="capture-button"
-                onClick={captureTierList}
-                disabled={isCapturing}
-              >
-                <span className="capture-button-icon">
-                  <Download aria-hidden="true" size={15} />
-                </span>
-
-                <span>
-                  {isCapturing ? 'Creating Image...' : 'Save as Image'}
-                </span>
-              </button>
-              </div>  
+              <div className="tier-list-bottom-buttons">
+                <button
+                  className="add-tier"
+                  type="button"
+                  onClick={addTier}
+                >
+                  <Plus aria-hidden="true" />
+                  Add tier
+                </button>
+              </div>
             </section>
 
             <section className="pool-card">
