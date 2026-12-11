@@ -1543,19 +1543,24 @@ if (overId === "trash-drop-zone") {
             <section className="board-card">
               <div className="board-heading">
                 <div className="board-heading-title">
-                  <span className="section-kicker">
-                    THE BOARD ·{' '}
-                    {modeLabel.toUpperCase()}
+                  <div className="board-heading-copy">
+                    <span className="section-kicker">
+                      THE BOARD ·{' '}
+                      {modeLabel.toUpperCase()}
+                    </span>
+                    <h2>
+                      {mode === 'game'
+                        ? 'My game collection'
+                        : mode === 'movie'
+                          ? 'My movie collection'
+                          : mode === 'anime'
+                            ? 'My anime collection'
+                            : 'My everyday essentials'}
+                    </h2>
+                  </div>
+                  <span className="count-pill">
+                    {ranked} ranked <span>/</span> {visibleItems.length}
                   </span>
-                  <h2>
-                    {mode === 'game'
-                      ? 'My game collection'
-                      : mode === 'movie'
-                        ? 'My movie collection'
-                        : mode === 'anime'
-                          ? 'My anime collection'
-                          : 'My everyday essentials'}
-                  </h2>
                 </div>
 
                 <div className="board-heading-actions">
@@ -1576,23 +1581,17 @@ if (overId === "trash-drop-zone") {
                       onChange={(event) => setRankedQuery(event.target.value)}
                     />
                   </div>
-
-                  <div className="board-heading-meta">
-                    <span className="count-pill">
-                      {ranked} ranked <span>/</span> {visibleItems.length}
+                  <button
+                    className="capture-button"
+                    type="button"
+                    onClick={captureTierList}
+                    disabled={isCapturing}
+                  >
+                    <span className="capture-button-icon">
+                      <Download aria-hidden="true" size={15} />
                     </span>
-                    <button
-                      className="capture-button"
-                      type="button"
-                      onClick={captureTierList}
-                      disabled={isCapturing}
-                    >
-                      <span className="capture-button-icon">
-                        <Download aria-hidden="true" size={15} />
-                      </span>
-                      <span>{isCapturing ? 'Creating Image...' : 'Save as Image'}</span>
-                    </button>
-                  </div>
+                    <span>{isCapturing ? 'Creating Image...' : 'Save as Image'}</span>
+                  </button>
                 </div>
               </div>
               <div ref={tierListRef} className="tier-list">
