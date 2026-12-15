@@ -126,7 +126,7 @@ export default function Page() {
   }, [manualGameName]);
 
   const { data: gameSearchData, isLoading: manualLoading, error: gameSearchError } = useSWR(
-    debouncedGameName.length >= 2 ? ["/api/steam/games", debouncedGameName] : null,
+    debouncedGameName.length >= 2 ? ["/api/igdb/games", debouncedGameName] : null,
     async ([url, gameName]: [string, string]) => {
       const response = await fetch(url, {
         method: "POST",
@@ -766,7 +766,7 @@ if (overId === "trash-drop-zone") {
   const addManualGame = (item: Item) => {
     const selectedGame: Item = {
       ...item,
-      image: `https://cdn.cloudflare.steamstatic.com/steam/apps/${encodeURIComponent(item.id)}/library_600x900.jpg`,
+      image: item.image,
     };
     setImages((current) => current.some((existing) => existing.id === selectedGame.id)
       ? current
@@ -1870,7 +1870,7 @@ if (overId === "trash-drop-zone") {
       <input
         type="search"
         role="combobox"
-        aria-label="Search Steam games by title"
+        aria-label="Search IGDB games by title"
         aria-expanded={Boolean(manualGameName.trim())}
         aria-controls="manual-game-results"
         aria-autocomplete="list"
@@ -1890,11 +1890,11 @@ if (overId === "trash-drop-zone") {
   </div>
 
   {manualGameName.trim().length > 0 && (
-    <div id="manual-game-results" className="manual-game-results" role="listbox" aria-label="Steam game search results">
+    <div id="manual-game-results" className="manual-game-results" role="listbox" aria-label="IGDB game search results">
       {manualGameName.trim().length < 2 ? (
-        <p className="manual-game-search-hint">Type at least 2 characters to search Steam.</p>
+        <p className="manual-game-search-hint">Type at least 2 characters to search IGDB.</p>
       ) : manualLoading ? (
-        <p className="manual-game-search-hint"><span className="steam-spinner" /> Searching Steam games…</p>
+        <p className="manual-game-search-hint"><span className="steam-spinner" /> Searching IGDB games…</p>
       ) : gameSearchError ? (
         <p className="manual-game-search-hint" role="status">{gameSearchError.message}</p>
       ) : gameSearchData?.items.length ? (
