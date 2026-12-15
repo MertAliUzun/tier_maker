@@ -24,6 +24,8 @@ import {
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import {
+  ArrowDownToLine,
+  Columns2,
   GripVertical,
   ImagePlus,
   Layers3,
@@ -126,7 +128,7 @@ export default function Page() {
   }, [manualGameName]);
 
   const { data: gameSearchData, isLoading: manualLoading, error: gameSearchError } = useSWR(
-    debouncedGameName.length >= 2 ? ["/api/steam/games", debouncedGameName] : null,
+    debouncedGameName.length >= 2 ? ["/api/igdb/games", debouncedGameName] : null,
     async ([url, gameName]: [string, string]) => {
       const response = await fetch(url, {
         method: "POST",
@@ -717,16 +719,18 @@ if (overId === "trash-drop-zone") {
     const active = isOver && !isTierDragging;
   
     return (
-      <button
+      <div
         ref={setNodeRef}
-        type="button"
         className={`delete-unranked ${
           active ? "trash-active" : ""
         }`}
+        role="group"
+        aria-label="Drag an unranked item here to delete it"
         title="Drag items here to delete"
       >
-        <Trash2 size={17} />
-      </button>
+        <Trash2 aria-hidden="true" size={15} />
+        <span>Drop to delete</span>
+      </div>
     );
   }
 
@@ -766,7 +770,7 @@ if (overId === "trash-drop-zone") {
   const addManualGame = (item: Item) => {
     const selectedGame: Item = {
       ...item,
-      image: `https://cdn.cloudflare.steamstatic.com/steam/apps/${encodeURIComponent(item.id)}/library_600x900.jpg`,
+      image: item.image,
     };
     setImages((current) => current.some((existing) => existing.id === selectedGame.id)
       ? current
@@ -868,9 +872,9 @@ if (overId === "trash-drop-zone") {
       current.filter(
         (item) => item.tierId !== null
       )
-    )
+      )
 
-    setQuery('')
+    setUnrankedQuery('')
   }
 
   /*
@@ -1634,45 +1638,52 @@ if (overId === "trash-drop-zone") {
 
             <section className="pool-card">
               <div className="pool-header">
-                <div>
-                  <span className="section-kicker">
-                    UNRANKED
-                  </span>
+                <div className="pool-header-title-row">
+                  <div>
+                    <span className="section-kicker">
+                      UNRANKED
+                    </span>
 
-                  <h3>
-                    {mode === 'game'
-                      ? 'Game items'
-                      : mode === 'movie'
-                        ? 'Movie items'
-                        : mode === 'anime'
-                          ? 'Anime items'
-                          : 'Drag to place'}
-                  </h3>
-                </div>
+                    <h3>
+                      {mode === 'game'
+                        ? 'Game items'
+                        : mode === 'movie'
+                          ? 'Movie items'
+                          : mode === 'anime'
+                            ? 'Anime items'
+                            : 'Drag to place'}
+                    </h3>
+                  </div>
 
-                <div className="pool-header-actions">
                   <button
                     className="pool-layout-toggle"
                     type="button"
                     onClick={() => setUnrankedPosition((position) => position === 'side' ? 'bottom' : 'side')}
-                    aria-label={`Move unranked section to the ${unrankedPosition === 'side' ? 'bottom' : 'side'} of the ranked board`}
-                    title={`Move to ${unrankedPosition === 'side' ? 'bottom' : 'side'} of ranked board`}
+                    aria-label={`Move unranked section ${unrankedPosition === 'side' ? 'below' : 'beside'} the ranked board`}
+                    title={`Move ${unrankedPosition === 'side' ? 'below' : 'beside'} ranked board`}
                   >
-                    {unrankedPosition === 'side' ? 'Move below board' : 'Move beside board'}
+                    {unrankedPosition === 'side' ? <ArrowDownToLine aria-hidden="true" size={15} /> : <Columns2 aria-hidden="true" size={15} />}
+                    <span>{unrankedPosition === 'side' ? 'Move below' : 'Move beside'}</span>
                   </button>
-                  <span className="pool-count">
-                    {unranked.length}{' '}
-                    items
-                  </span>
+                </div>
 
-                  <button
-                    className="clear-unranked-button"
-                    onClick={reset}
-                    disabled={unranked.length === 0}
-                  >
-                  <Trash2 aria-hidden="true" size={14} />
-                  <span>Clear all</span>
-                  </button>
+                <div className="pool-header-actions">
+                  <span className="pool-count" role="status" aria-live="polite" aria-label={`${unranked.length} unranked items`}>
+                    <span className="pool-count-value">{unranked.length}</span>
+                    <span>items</span>
+                  </span>
+                  <div className="pool-destructive-actions">
+                    <TrashDropZone activeId={activeId} tiers={tiers} />
+                    <button
+                      className="clear-unranked-button"
+                      type="button"
+                      onClick={reset}
+                      disabled={unranked.length === 0}
+                    >
+                      <Trash2 aria-hidden="true" size={14} />
+                      <span>Clear all</span>
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -1870,7 +1881,7 @@ if (overId === "trash-drop-zone") {
       <input
         type="search"
         role="combobox"
-        aria-label="Search Steam games by title"
+        aria-label="Search IGDB games by title"
         aria-expanded={Boolean(manualGameName.trim())}
         aria-controls="manual-game-results"
         aria-autocomplete="list"
@@ -1886,15 +1897,14 @@ if (overId === "trash-drop-zone") {
         placeholder="Search games by title"
       />
     </div>
-    <TrashDropZone activeId={activeId} tiers={tiers} />
   </div>
 
   {manualGameName.trim().length > 0 && (
-    <div id="manual-game-results" className="manual-game-results" role="listbox" aria-label="Steam game search results">
+    <div id="manual-game-results" className="manual-game-results" role="listbox" aria-label="IGDB game search results">
       {manualGameName.trim().length < 2 ? (
-        <p className="manual-game-search-hint">Type at least 2 characters to search Steam.</p>
+        <p className="manual-game-search-hint">Type at least 2 characters to search IGDB.</p>
       ) : manualLoading ? (
-        <p className="manual-game-search-hint"><span className="steam-spinner" /> Searching Steam games…</p>
+        <p className="manual-game-search-hint"><span className="steam-spinner" /> Searching IGDB games…</p>
       ) : gameSearchError ? (
         <p className="manual-game-search-hint" role="status">{gameSearchError.message}</p>
       ) : gameSearchData?.items.length ? (
