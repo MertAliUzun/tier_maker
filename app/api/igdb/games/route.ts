@@ -77,7 +77,7 @@ export async function POST(request: NextRequest) {
   try {
     const accessToken = await getIgdbAccessToken(clientId, clientSecret);
     const escapedGameName = gameName.replace(/\\/g, "\\\\").replace(/"/g, "\\\"");
-    const igdbQuery = `search "${escapedGameName}"; fields name,cover.image_id; sort total_rating_count desc; limit 8;`;
+    const igdbQuery = `fields name,cover.image_id,total_rating_count; where name ~ *"${escapedGameName}"*; sort total_rating_count desc; limit 8;`;
     const igdbResponse = await fetch("https://api.igdb.com/v4/games", {
       method: "POST",
       headers: {
