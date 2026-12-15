@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 type IgdbGame = {
   id: number;
   name: string;
+  total_rating_count: number | null;
   cover?: { image_id?: string } | null;
 };
 
@@ -77,7 +78,7 @@ export async function POST(request: NextRequest) {
   try {
     const accessToken = await getIgdbAccessToken(clientId, clientSecret);
     const escapedGameName = gameName.replace(/\\/g, "\\\\").replace(/"/g, "\\\"");
-    const igdbQuery = `fields name,cover.image_id,total_rating_count; where name ~ *"${escapedGameName}"*; sort total_rating_count desc; limit 8;`;
+    const igdbQuery = `fields name,cover.image_id,total_rating_count; where total_rating_count != null & name ~ *"${escapedGameName}"*; limit 50;`;
     const igdbResponse = await fetch("https://api.igdb.com/v4/games", {
       method: "POST",
       headers: {
@@ -95,7 +96,13 @@ export async function POST(request: NextRequest) {
     }
 
     const games = (await igdbResponse.json()) as IgdbGame[];
-    const items = games.slice(0, 8).map((game) => ({
+    const sortByRatingCount = (first: IgdbGame, second: IgdbGame) =>
+      second.total_rating_count - first.total_rating_count;
+    const items = games
+      .filter((game) => game.total_rating_count != null)
+      .sort(sortByRatingCount)
+      .slice(0, 50)
+      .map((game) => ({
       id: `igdb-${game.id}`,
       label: game.name,
       ...(game.cover?.image_id

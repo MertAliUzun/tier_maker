@@ -1654,12 +1654,7 @@ if (overId === "trash-drop-zone") {
                   </h3>
                 </div>
 
-                <div className="pool-header-actions">
-                  <span className="pool-count" role="status" aria-live="polite" aria-label={`${unranked.length} unranked items`}>
-                    <span className="pool-count-value">{unranked.length}</span>
-                    <span>items</span>
-                  </span>
-
+                <div className="pool-header-controls">
                   <button
                     className="pool-layout-toggle"
                     type="button"
@@ -1670,18 +1665,23 @@ if (overId === "trash-drop-zone") {
                     {unrankedPosition === 'side' ? <ArrowDownToLine aria-hidden="true" size={15} /> : <Columns2 aria-hidden="true" size={15} />}
                     <span>{unrankedPosition === 'side' ? 'Move below' : 'Move beside'}</span>
                   </button>
-
-                  <div className="pool-destructive-actions">
-                    <TrashDropZone activeId={activeId} tiers={tiers} />
-                    <button
-                      className="clear-unranked-button"
-                      type="button"
-                      onClick={reset}
-                      disabled={unranked.length === 0}
-                    >
-                      <Trash2 aria-hidden="true" size={14} />
-                      <span>Clear all</span>
-                    </button>
+                  <div className="pool-header-actions">
+                    <span className="pool-count" role="status" aria-live="polite" aria-label={`${unranked.length} unranked items`}>
+                      <span className="pool-count-value">{unranked.length}</span>
+                      <span>items</span>
+                    </span>
+                    <div className="pool-destructive-actions">
+                      <TrashDropZone activeId={activeId} tiers={tiers} />
+                      <button
+                        className="clear-unranked-button"
+                        type="button"
+                        onClick={reset}
+                        disabled={unranked.length === 0}
+                      >
+                        <Trash2 aria-hidden="true" size={14} />
+                        <span>Clear all</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
