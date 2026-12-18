@@ -149,31 +149,33 @@ export default function AwardsListPage() {
         </section>
 
         {selectedAward && (
-          <section className="award-picker" aria-labelledby="award-picker-title">
-            <div className="award-picker-header">
-              <div>
-                <p className="awards-eyebrow">SELECT A WINNER</p>
-                <h2 id="award-picker-title">{selectedAward.title || 'Untitled category'}</h2>
+          <div className="award-picker-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedId(null) }}>
+            <section className="award-picker" role="dialog" aria-modal="true" aria-labelledby="award-picker-title">
+              <div className="award-picker-header">
+                <div>
+                  <p className="awards-eyebrow">SELECT A WINNER</p>
+                  <h2 id="award-picker-title">{selectedAward.title || 'Untitled category'}</h2>
+                </div>
+                <button className="award-close" type="button" onClick={() => setSelectedId(null)} aria-label="Close game search"><X aria-hidden="true" /></button>
               </div>
-              <button className="award-close" type="button" onClick={() => setSelectedId(null)} aria-label="Close game search"><X aria-hidden="true" /></button>
-            </div>
-            <label className="award-search">
-              <Search aria-hidden="true" />
-              <input type="search" role="combobox" aria-label="Search games on IGDB" aria-expanded={query.trim().length > 0} aria-controls="award-game-results" aria-autocomplete="list" placeholder="Search games by title on IGDB" value={query} onChange={(event) => setQuery(event.target.value)} />
-            </label>
-            <div className="award-results" id="award-game-results" role="listbox" aria-label="IGDB game search results">
-              {query.trim().length < 2 ? <p>Type at least 2 characters to search IGDB.</p>
-                : isLoading ? <p role="status">Searching IGDB games…</p>
-                  : error ? <p role="status">{error.message}</p>
-                    : data?.items.length ? data.items.map((game) => (
-                      <button className="award-result" type="button" role="option" aria-selected={selectedAward.game?.id === game.id} key={game.id} onClick={() => updateAward(selectedAward.id, { game })}>
-                        {game.image ? <img src={game.image} alt="" loading="lazy" /> : <span className="award-result-placeholder"><Gamepad2 aria-hidden="true" /></span>}
-                        <span>{game.label}</span><Plus aria-hidden="true" />
-                      </button>
-                    )) : <p>No games found. Try another title.</p>}
-            </div>
-            {selectedAward.game && <button className="award-clear-winner" type="button" onClick={() => updateAward(selectedAward.id, { game: null })}>Remove selected winner</button>}
-          </section>
+              <label className="award-search">
+                <Search aria-hidden="true" />
+                <input type="search" role="combobox" aria-label="Search games on IGDB" aria-expanded={query.trim().length > 0} aria-controls="award-game-results" aria-autocomplete="list" placeholder="Search games by title on IGDB" value={query} onChange={(event) => setQuery(event.target.value)} />
+              </label>
+              <div className="award-results" id="award-game-results" role="listbox" aria-label="IGDB game search results">
+                {query.trim().length < 2 ? <p>Type at least 2 characters to search IGDB.</p>
+                  : isLoading ? <p role="status">Searching IGDB games…</p>
+                    : error ? <p role="status">{error.message}</p>
+                      : data?.items.length ? data.items.map((game) => (
+                        <button className="award-result" type="button" role="option" aria-selected={selectedAward.game?.id === game.id} key={game.id} onClick={() => { updateAward(selectedAward.id, { game }); setSelectedId(null) }}>
+                          {game.image ? <img src={game.image} alt="" loading="lazy" /> : <span className="award-result-placeholder"><Gamepad2 aria-hidden="true" /></span>}
+                          <span>{game.label}</span><Plus aria-hidden="true" />
+                        </button>
+                      )) : <p>No games found. Try another title.</p>}
+              </div>
+              {selectedAward.game && <button className="award-clear-winner" type="button" onClick={() => { updateAward(selectedAward.id, { game: null }); setSelectedId(null) }}>Remove selected winner</button>}
+            </section>
+          </div>
         )}
         <footer className="awards-footer">Your picks save automatically on this device.</footer>
       </div>

@@ -2070,7 +2070,7 @@ body {
 .awards-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; padding: 8px 0 28px; }
 .award-card { position: relative; min-width: 0; overflow: hidden; border: 1px solid var(--ui-line); border-radius: 13px; background: var(--ui-panel); box-shadow: 0 8px 24px color-mix(in srgb, #000 15%, transparent); transition: transform 160ms ease, border-color 160ms ease; }
 .award-card:hover { transform: translateY(-3px); border-color: color-mix(in srgb, var(--ui-accent) 48%, var(--ui-line)); }
-.award-card-art { position: relative; display: flex; width: 100%; aspect-ratio: 1.13 / 1; align-items: flex-end; padding: 14px; overflow: hidden; border: 0; background-color: #20242a; background-position: center 28%; background-size: cover; color: #fff; text-align: left; cursor: pointer; }
+.award-card-art { position: relative; display: flex; width: 100%; aspect-ratio: 3 / 4; align-items: flex-end; padding: 14px; overflow: hidden; border: 0; background-color: #20242a; background-position: center 28%; background-size: cover; color: #fff; text-align: left; cursor: pointer; }
 .award-card-art::before { position: absolute; inset: 0; content: ''; background: linear-gradient(145deg, color-mix(in srgb, var(--ui-accent) 12%, transparent), transparent 58%); pointer-events: none; }
 .award-card-empty { position: relative; z-index: 1; display: flex; align-items: center; gap: 8px; color: rgba(242, 245, 239, .62); font-size: 11px; font-weight: 650; }
 .award-card-empty svg { width: 19px; height: 19px; color: var(--ui-accent); }
@@ -2085,7 +2085,8 @@ body {
 .award-add-card:hover { border-color: var(--ui-accent); background: color-mix(in srgb, var(--ui-accent) 5%, transparent); color: var(--ui-text); }
 .award-add-icon { display: grid; width: 38px; height: 38px; place-items: center; border: 1px solid var(--ui-line); border-radius: 11px; }
 .award-add-icon svg { width: 18px; height: 18px; }
-.award-picker { max-width: 780px; margin: 4px auto 24px; padding: 20px; border: 1px solid var(--ui-line); border-radius: 14px; background: var(--ui-panel); box-shadow: 0 14px 40px color-mix(in srgb, #000 18%, transparent); }
+.award-picker-backdrop { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 20px; background: rgba(5, 7, 10, .78); backdrop-filter: blur(8px); }
+.award-picker { width: min(100%, 680px); max-height: min(700px, calc(100vh - 40px)); margin: 0; padding: 22px; overflow: auto; border: 1px solid var(--ui-line); border-radius: 16px; background: var(--ui-panel); box-shadow: 0 24px 80px rgba(0, 0, 0, .48); }
 .award-picker-header { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 16px; }
 .award-picker-header .awards-eyebrow { margin-bottom: 5px; }
 .award-picker-header h2 { margin: 0; font-size: 19px; font-weight: 750; }
@@ -2118,10 +2119,11 @@ body {
   .awards-title-row h1 { font-size: 37px; }
   .awards-lede { font-size: 13px; }
   .awards-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .award-card-art { aspect-ratio: .95 / 1; padding: 11px; }
+  .award-card-art { aspect-ratio: 3 / 4; padding: 11px; }
   .award-card-title { height: 42px; padding-left: 10px; font-size: 11px; }
   .award-remove { right: 5px; bottom: 6px; width: 26px; height: 26px; }
-  .award-picker { padding: 15px; }
+  .award-picker-backdrop { padding: 12px; }
+  .award-picker { max-height: calc(100vh - 24px); padding: 15px; }
 }
 @media (prefers-reduced-motion: reduce) { .award-card, .award-add-card { transition: none; } }
 
