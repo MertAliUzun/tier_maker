@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import useSWR from 'swr'
-import { ArrowLeft, Gamepad2, Plus, Search, Trash2, X } from 'lucide-react'
+import { ArrowLeft, Gamepad2, Plus, Search, X } from 'lucide-react'
 
 type Game = { id: string; label: string; image?: string; tierId: string | null }
 type Award = { id: string; title: string; game: Game | null }
@@ -113,7 +113,7 @@ export default function AwardsListPage() {
         </section>
 
         <section className="awards-grid" aria-label="Game award categories">
-          {awards.map((award, index) => (
+          {awards.map((award) => (
             <article className={`award-card ${award.game ? 'has-game' : ''}`} key={award.id}>
               <button
                 type="button"
@@ -124,22 +124,21 @@ export default function AwardsListPage() {
               >
                 {!award.game && <span className="award-card-empty"><Gamepad2 aria-hidden="true" /><span>Choose a winner</span></span>}
                 {award.game && <span className="award-game-name">{award.game.label}</span>}
-                <span className="award-number">{String(index + 1).padStart(2, '0')}</span>
               </button>
               <input
                 className="award-card-title"
-                aria-label={`Edit category ${index + 1}`}
+                aria-label={`Edit category ${award.title || 'award'}`}
                 value={award.title}
                 maxLength={48}
                 onChange={(event) => updateAward(award.id, { title: event.target.value })}
               />
               <button
                 type="button"
-                className="award-remove"
+                className="award-card-delete"
                 onClick={() => { setAwards((current) => current.filter((item) => item.id !== award.id)); if (selectedId === award.id) setSelectedId(null) }}
-                aria-label={`Remove ${award.title || 'category'}`}
-                title="Remove category"
-              ><Trash2 aria-hidden="true" /></button>
+                aria-label={`Delete ${award.title || 'category'}`}
+                title={`Delete ${award.title || 'category'}`}
+              ><X aria-hidden="true" /></button>
             </article>
           ))}
           <button className="award-add-card" type="button" onClick={addAward}>
