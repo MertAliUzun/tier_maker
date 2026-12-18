@@ -1424,6 +1424,7 @@ if (overId === "trash-drop-zone") {
           </div>
 
           <div className="header-actions">
+            <a className="header-list-link" href="/list">Awards list</a>
             <span className="header-caption">Your personal ranking studio</span>
             <button
               className="icon-button theme-toggle"

@@ -8,7 +8,7 @@ const dmSerif = DM_Serif_Display({ subsets: ['latin'], weight: '400', variable: 
 
 export const metadata: Metadata = {
   title: 'tierly — Make your definitive list',
-  description: 'A modern tier list maker for ranking the things that matter.',
+  description: 'Build your game awards list and rank the games you care about.',
   generator: 'v0.app',
   icons: {
     icon: [
