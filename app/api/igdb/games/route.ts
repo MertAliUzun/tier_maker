@@ -97,7 +97,7 @@ export async function POST(request: NextRequest) {
 
     const games = (await igdbResponse.json()) as IgdbGame[];
     const sortByRatingCount = (first: IgdbGame, second: IgdbGame) =>
-      second.total_rating_count - first.total_rating_count;
+      (second.total_rating_count ?? 0) - (first.total_rating_count ?? 0);
     const items = games
       .filter((game) => game.total_rating_count != null)
       .sort(sortByRatingCount)
