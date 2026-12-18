@@ -29,11 +29,9 @@ import {
   GripVertical,
   ImagePlus,
   Layers3,
-  Moon,
   Palette,
   Plus,
   Search,
-  Sun,
   Type,
   Upload,
   X,
@@ -114,7 +112,6 @@ const initialItems: Item[] = [
 export default function Page() {
   const [isMounted, setIsMounted] = useState(false)
   const [mode, setMode] = useState<Mode>('game')
-  const [dark, setDark] = useState(true)
   const [steamProfileUrl, setSteamProfileUrl] = useState("");
   const [steamLoading, setSteamLoading] = useState(false);
   const [steamError, setSteamError] = useState("");
@@ -1407,35 +1404,16 @@ if (overId === "trash-drop-zone") {
         handleDragEnd
       }
     >
-      <main
-        className={
-          dark
-            ? 'app dark'
-            : 'app'
-        }
-      >
+      <main className="app dark">
         <header className="site-header">
-          <div className="brand">
-            <span className="brand-mark">
-              <Layers3 />
-            </span>
-
+          <a className="brand" href="/" aria-label="tierly home">
+            <span className="brand-mark"><Layers3 aria-hidden="true" /></span>
             <span>tierly</span>
-          </div>
-
-          <div className="header-actions">
-            <a className="header-list-link" href="/list">Awards list</a>
-            <span className="header-caption">Your personal ranking studio</span>
-            <button
-              className="icon-button theme-toggle"
-              type="button"
-              aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'}
-              title={dark ? 'Switch to light theme' : 'Switch to dark theme'}
-              onClick={() => setDark(!dark)}
-            >
-              {dark ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
-            </button>
-          </div>
+          </a>
+          <nav className="topbar-switch" aria-label="Main navigation">
+            <a className="topbar-active" href="/" aria-current="page">Tier maker</a>
+            <a href="/list">Lists</a>
+          </nav>
         </header>
 
         <div className="workspace">

@@ -19,7 +19,6 @@ const starterTitles = [
   'Best Strategy',
   'Best Sports/Racing',
   'Best Horror',
-  'Best Puzzle',
   'Best Indie',
 ]
 
@@ -41,7 +40,7 @@ export default function AwardsListPage() {
       const saved = window.localStorage.getItem('tierly-game-awards')
       if (saved) {
         const parsed = JSON.parse(saved) as Award[]
-        if (Array.isArray(parsed)) setAwards(parsed)
+        if (Array.isArray(parsed)) setAwards(parsed.filter((award) => award.title !== 'Best Puzzle'))
       }
     } catch {
       // Keep the starter categories if saved browser data is invalid.
@@ -94,9 +93,9 @@ export default function AwardsListPage() {
           <span className="brand-mark"><Gamepad2 aria-hidden="true" /></span>
           <span>tierly</span>
         </a>
-        <nav className="awards-nav" aria-label="Main navigation">
+        <nav className="topbar-switch" aria-label="Main navigation">
           <a href="/">Tier maker</a>
-          <a href="/list" aria-current="page">Awards list</a>
+          <a className="topbar-active" href="/list" aria-current="page">Lists</a>
         </nav>
       </header>
 

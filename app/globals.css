@@ -2124,3 +2124,11 @@ body {
   .award-picker { padding: 15px; }
 }
 @media (prefers-reduced-motion: reduce) { .award-card, .award-add-card { transition: none; } }
+
+.site-header { height: 68px; padding-inline: clamp(16px, 4vw, 56px); background: #121419; border-bottom: 1px solid #292d35; }
+.topbar-switch { display: flex; align-items: center; gap: 3px; padding: 4px; border: 1px solid #292d35; border-radius: 11px; background: #191c22; }
+.topbar-switch a { display: inline-flex; min-height: 34px; align-items: center; justify-content: center; padding: 0 15px; border-radius: 7px; color: #969ca7; font-size: 12px; font-weight: 700; text-decoration: none; transition: color 150ms ease, background 150ms ease; }
+.topbar-switch a:hover { color: #f1f3f5; }
+.topbar-switch a.topbar-active { background: #d7f35f; color: #10120d; box-shadow: 0 1px 4px #0005; }
+.topbar-switch a:focus-visible { outline: 2px solid #d7f35f; outline-offset: 2px; }
+@media (max-width: 500px) { .site-header { height: 62px; padding-inline: 14px; } .topbar-switch a { min-height: 32px; padding-inline: 11px; font-size: 11px; } }
