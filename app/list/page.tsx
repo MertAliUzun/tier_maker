@@ -16,7 +16,7 @@ const starterTitles = [
   'Best Narrative',
   'Best Art Direction',
   'Best Music/Score',
-  'Best RPG Game',
+  'Best RPG',
   'Best Action',
   'Best Action/Adventure',
   'Best Strategy',
