@@ -4,9 +4,11 @@ import { useEffect, useRef, useState } from 'react'
 import useSWR from 'swr'
 import { Download, Gamepad2, Plus, Search, X } from 'lucide-react'
 import { toPng } from 'html-to-image'
+import { AwardsListManager } from './list-manager'
 
 type Game = { id: string; label: string; image?: string; tierId: string | null }
 type Award = { id: string; title: string; game: Game | null }
+type AwardsList = { id: string; title: string; awards: Award[] }
 
 const starterTitles = [
   'Game of the Year',
@@ -25,11 +27,43 @@ const starterTitles = [
   'Honorable Mention',
 ]
 
-const starterAwards: Award[] = starterTitles.map((title, index) => ({
-  id: `award-${index + 1}`,
-  title,
-  game: null,
-}))
+function createStarterAwards(listId: string): Award[] {
+  return starterTitles.map((title, index) => ({
+    id: `${listId}-award-${index + 1}`,
+    title,
+    game: null,
+  }))
+}
+
+function createDefaultAwardsLists(): AwardsList[] {
+  return [
+    { id: '2026', title: '2026 Game Awards', awards: createStarterAwards('2026') },
+    { id: '2025', title: '2025 Game Awards', awards: createStarterAwards('2025') },
+  ]
+}
+
+function isStoredAward(value: unknown): value is Award {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
+  const award = value as Record<string, unknown>
+  if (typeof award.id !== 'string' || typeof award.title !== 'string') return false
+  if (award.game === null) return true
+  if (typeof award.game !== 'object' || award.game === null || Array.isArray(award.game)) return false
+
+  const game = award.game as Record<string, unknown>
+  return typeof game.id === 'string'
+    && typeof game.label === 'string'
+    && (game.image === undefined || typeof game.image === 'string')
+    && (game.tierId === null || typeof game.tierId === 'string')
+}
+
+function isAwardsList(value: unknown): value is AwardsList {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
+  const list = value as Record<string, unknown>
+  return typeof list.id === 'string'
+    && typeof list.title === 'string'
+    && Array.isArray(list.awards)
+    && list.awards.every(isStoredAward)
+}
 
 function migrateAwards(awards: Award[]) {
   const migrated = awards.map((award) => award.title === 'Best Horror'
@@ -46,48 +80,90 @@ function migrateAwards(awards: Award[]) {
 }
 
 export default function AwardsListPage() {
-  const [awards, setAwards] = useState<Award[]>(starterAwards)
-  const [listTitle, setListTitle] = useState('2026 Game Awards')
+  const [lists, setLists] = useState<AwardsList[]>(createDefaultAwardsLists)
+  const [activeListId, setActiveListId] = useState('2026')
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [debouncedQuery, setDebouncedQuery] = useState('')
   const [ready, setReady] = useState(false)
-  const [needsMigration, setNeedsMigration] = useState(false)
   const [isCapturing, setIsCapturing] = useState(false)
   const [captureError, setCaptureError] = useState('')
   const listCaptureRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
+    let restoredLists: AwardsList[] | null = null
+    let restoredActiveListId: string | null = null
+
     try {
-      const saved = window.localStorage.getItem('tierly-game-awards')
-      const savedVersion = window.localStorage.getItem('tierly-game-awards-version')
-      const shouldMigrate = savedVersion !== '2'
-      if (saved) {
-        const parsed = JSON.parse(saved) as Award[]
-        if (Array.isArray(parsed)) {
-          const filtered = parsed.filter((award) => award.title !== 'Best Puzzle')
-          setAwards(shouldMigrate ? migrateAwards(filtered) : filtered)
+      const savedCollection = window.localStorage.getItem('tierly-game-awards-lists')
+      if (savedCollection) {
+        let parsedCollection: { lists?: unknown; activeListId?: unknown } | null = null
+        try {
+          parsedCollection = JSON.parse(savedCollection) as { lists?: unknown; activeListId?: unknown }
+        } catch {
+          parsedCollection = null
+        }
+
+        if (parsedCollection && Array.isArray(parsedCollection.lists)) {
+          const validLists = parsedCollection.lists.filter(isAwardsList)
+          if (validLists.length > 0) {
+            restoredLists = validLists
+            if (typeof parsedCollection.activeListId === 'string' && validLists.some((list) => list.id === parsedCollection?.activeListId)) {
+              restoredActiveListId = parsedCollection.activeListId
+            }
+          }
         }
       }
-      if (shouldMigrate) setNeedsMigration(true)
-      const savedTitle = window.localStorage.getItem('tierly-game-awards-title')
-      if (savedTitle !== null) setListTitle(savedTitle)
+
+      if (!restoredLists) {
+        const defaults = createDefaultAwardsLists()
+        const savedAwards = window.localStorage.getItem('tierly-game-awards')
+        let legacyAwards = defaults[0].awards
+
+        if (savedAwards) {
+          try {
+            const parsedAwards: unknown = JSON.parse(savedAwards)
+            if (Array.isArray(parsedAwards)) {
+              const filteredAwards = parsedAwards.filter(isStoredAward).filter((award) => award.title !== 'Best Puzzle')
+              const savedVersion = window.localStorage.getItem('tierly-game-awards-version')
+              legacyAwards = savedVersion === '2' ? filteredAwards : migrateAwards(filteredAwards)
+            }
+          } catch {
+            legacyAwards = defaults[0].awards
+          }
+        }
+
+        const savedTitle = window.localStorage.getItem('tierly-game-awards-title')
+        restoredLists = [
+          { ...defaults[0], title: savedTitle ?? defaults[0].title, awards: legacyAwards },
+          defaults[1],
+        ]
+        restoredActiveListId = '2026'
+      }
     } catch {
-      // Keep the starter categories if saved browser data is invalid.
+      restoredLists = createDefaultAwardsLists()
+      restoredActiveListId = '2026'
     }
+
+    const availableLists = restoredLists ?? createDefaultAwardsLists()
+    setLists(availableLists)
+    setActiveListId(
+      restoredActiveListId && availableLists.some((list) => list.id === restoredActiveListId)
+        ? restoredActiveListId
+        : availableLists[0].id,
+    )
     setReady(true)
   }, [])
 
   useEffect(() => {
-    if (ready) {
-      window.localStorage.setItem('tierly-game-awards', JSON.stringify(awards))
-      window.localStorage.setItem('tierly-game-awards-title', listTitle)
-      if (needsMigration) {
-        window.localStorage.setItem('tierly-game-awards-version', '2')
-        setNeedsMigration(false)
-      }
-    }
-  }, [awards, listTitle, needsMigration, ready])
+    if (!ready) return
+    const savedActiveListId = lists.some((list) => list.id === activeListId) ? activeListId : lists[0]?.id ?? '2026'
+    window.localStorage.setItem('tierly-game-awards-lists', JSON.stringify({
+      version: 1,
+      activeListId: savedActiveListId,
+      lists,
+    }))
+  }, [activeListId, lists, ready])
 
   useEffect(() => {
     const timeout = window.setTimeout(() => setDebouncedQuery(query.trim()), 300)
@@ -109,15 +185,60 @@ export default function AwardsListPage() {
     { keepPreviousData: false, revalidateOnFocus: false },
   )
 
+  const activeList = lists.find((list) => list.id === activeListId) ?? lists[0]
+  const awards = activeList?.awards ?? []
+  const listTitle = activeList?.title ?? '2026 Game Awards'
   const selectedAward = awards.find((award) => award.id === selectedId)
 
+  function selectList(id: string) {
+    setActiveListId(id)
+    setSelectedId(null)
+    setQuery('')
+  }
+
+  function moveList(id: string, direction: -1 | 1) {
+    setLists((current) => {
+      const currentIndex = current.findIndex((list) => list.id === id)
+      const nextIndex = currentIndex + direction
+      if (currentIndex < 0 || nextIndex < 0 || nextIndex >= current.length) return current
+
+      const reordered = [...current]
+      ;[reordered[currentIndex], reordered[nextIndex]] = [reordered[nextIndex], reordered[currentIndex]]
+      return reordered
+    })
+  }
+
+  function addList(title: string) {
+    const id = `custom-${crypto.randomUUID()}`
+    const nextList = { id, title, awards: createStarterAwards(id) }
+    setLists((current) => [...current, nextList])
+    setActiveListId(id)
+    setSelectedId(null)
+    setQuery('')
+  }
+
+  function updateListTitle(title: string) {
+    setLists((current) => current.map((list) => list.id === activeListId ? { ...list, title } : list))
+  }
+
   function updateAward(id: string, updates: Partial<Award>) {
-    setAwards((current) => current.map((award) => award.id === id ? { ...award, ...updates } : award))
+    setLists((current) => current.map((list) => list.id === activeListId
+      ? { ...list, awards: list.awards.map((award) => award.id === id ? { ...award, ...updates } : award) }
+      : list))
   }
 
   function addAward() {
-    const id = `award-${crypto.randomUUID()}`
-    setAwards((current) => [...current, { id, title: 'New category', game: null }])
+    const award = { id: `award-${crypto.randomUUID()}`, title: 'New category', game: null }
+    setLists((current) => current.map((list) => list.id === activeListId
+      ? { ...list, awards: [...list.awards, award] }
+      : list))
+  }
+
+  function deleteAward(id: string) {
+    setLists((current) => current.map((list) => list.id === activeListId
+      ? { ...list, awards: list.awards.filter((award) => award.id !== id) }
+      : list))
+    if (selectedId === id) setSelectedId(null)
   }
 
   async function captureAwardsList() {
@@ -191,6 +312,19 @@ export default function AwardsListPage() {
           </div>
         </section>
 
+        <AwardsListManager
+          lists={lists.map((list) => ({
+            id: list.id,
+            title: list.title,
+            categoryCount: list.awards.length,
+            pickedCount: list.awards.filter((award) => award.game).length,
+          }))}
+          activeListId={activeList?.id ?? activeListId}
+          onSelectList={selectList}
+          onMoveList={moveList}
+          onCreateList={addList}
+        />
+
         <div className="awards-list-capture" ref={listCaptureRef}>
           <div className="awards-board-heading">
             <input
@@ -198,7 +332,7 @@ export default function AwardsListPage() {
               aria-label="Edit list title"
               value={listTitle}
               maxLength={64}
-              onChange={(event) => setListTitle(event.target.value)}
+              onChange={(event) => updateListTitle(event.target.value)}
             />
             <button className="capture-button awards-save-image" type="button" onClick={captureAwardsList} disabled={isCapturing}>
               <span className="capture-button-icon"><Download aria-hidden="true" size={15} /></span>
@@ -228,7 +362,7 @@ export default function AwardsListPage() {
               <button
                 type="button"
                 className="award-card-delete"
-                onClick={() => { setAwards((current) => current.filter((item) => item.id !== award.id)); if (selectedId === award.id) setSelectedId(null) }}
+                onClick={() => deleteAward(award.id)}
                 aria-label={`Delete ${award.title || 'category'}`}
                 title={`Delete ${award.title || 'category'}`}
               ><X aria-hidden="true" /></button>
@@ -271,7 +405,7 @@ export default function AwardsListPage() {
             </section>
           </div>
         )}
-        <footer className="awards-footer">Your picks save automatically on this device.</footer>
+        <footer className="awards-footer">Your lists and picks save automatically on this device.</footer>
       </div>
     </main>
   )
