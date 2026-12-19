@@ -1,8 +1,9 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import useSWR from 'swr'
-import { ArrowLeft, Gamepad2, Plus, Search, X } from 'lucide-react'
+import { ArrowLeft, Download, Gamepad2, Plus, Search, X } from 'lucide-react'
+import { toPng } from 'html-to-image'
 
 type Game = { id: string; label: string; image?: string; tierId: string | null }
 type Award = { id: string; title: string; game: Game | null }
@@ -18,8 +19,10 @@ const starterTitles = [
   'Best Action/Adventure',
   'Best Strategy',
   'Best Sports/Racing',
-  'Best Horror',
+  'Best Survival Horror',
   'Best Indie',
+  'Best Co-op/Multiplayer',
+  'Honorable Mention',
 ]
 
 const starterAwards: Award[] = starterTitles.map((title, index) => ({
@@ -28,20 +31,47 @@ const starterAwards: Award[] = starterTitles.map((title, index) => ({
   game: null,
 }))
 
+function migrateAwards(awards: Award[]) {
+  const migrated = awards.map((award) => award.title === 'Best Horror'
+    ? { ...award, title: 'Best Survival Horror' }
+    : award)
+  const additions: Award[] = [
+    { id: 'award-coop-multiplayer', title: 'Best Co-op/Multiplayer', game: null },
+    { id: 'award-honorable-mention', title: 'Honorable Mention', game: null },
+  ].filter((addition) => !migrated.some((award) => award.title === addition.title))
+
+  const indieIndex = migrated.findIndex((award) => award.title === 'Best Indie')
+  migrated.splice(indieIndex >= 0 ? indieIndex + 1 : migrated.length, 0, ...additions)
+  return migrated
+}
+
 export default function AwardsListPage() {
   const [awards, setAwards] = useState<Award[]>(starterAwards)
+  const [listTitle, setListTitle] = useState('2026 Game Awards')
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [debouncedQuery, setDebouncedQuery] = useState('')
   const [ready, setReady] = useState(false)
+  const [needsMigration, setNeedsMigration] = useState(false)
+  const [isCapturing, setIsCapturing] = useState(false)
+  const [captureError, setCaptureError] = useState('')
+  const listCaptureRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem('tierly-game-awards')
+      const savedVersion = window.localStorage.getItem('tierly-game-awards-version')
+      const shouldMigrate = savedVersion !== '2'
       if (saved) {
         const parsed = JSON.parse(saved) as Award[]
-        if (Array.isArray(parsed)) setAwards(parsed.filter((award) => award.title !== 'Best Puzzle'))
+        if (Array.isArray(parsed)) {
+          const filtered = parsed.filter((award) => award.title !== 'Best Puzzle')
+          setAwards(shouldMigrate ? migrateAwards(filtered) : filtered)
+        }
       }
+      if (shouldMigrate) setNeedsMigration(true)
+      const savedTitle = window.localStorage.getItem('tierly-game-awards-title')
+      if (savedTitle !== null) setListTitle(savedTitle)
     } catch {
       // Keep the starter categories if saved browser data is invalid.
     }
@@ -49,8 +79,15 @@ export default function AwardsListPage() {
   }, [])
 
   useEffect(() => {
-    if (ready) window.localStorage.setItem('tierly-game-awards', JSON.stringify(awards))
-  }, [awards, ready])
+    if (ready) {
+      window.localStorage.setItem('tierly-game-awards', JSON.stringify(awards))
+      window.localStorage.setItem('tierly-game-awards-title', listTitle)
+      if (needsMigration) {
+        window.localStorage.setItem('tierly-game-awards-version', '2')
+        setNeedsMigration(false)
+      }
+    }
+  }, [awards, listTitle, needsMigration, ready])
 
   useEffect(() => {
     const timeout = window.setTimeout(() => setDebouncedQuery(query.trim()), 300)
@@ -81,7 +118,41 @@ export default function AwardsListPage() {
   function addAward() {
     const id = `award-${crypto.randomUUID()}`
     setAwards((current) => [...current, { id, title: 'New category', game: null }])
-    setSelectedId(id)
+  }
+
+  async function captureAwardsList() {
+    const element = listCaptureRef.current
+    if (!element || isCapturing) return
+
+    setIsCapturing(true)
+    setCaptureError('')
+    await new Promise((resolve) => window.setTimeout(resolve, 100))
+
+    try {
+      const dataUrl = await toPng(element, {
+        pixelRatio: 2,
+        width: element.scrollWidth,
+        height: element.scrollHeight,
+        filter: (node) => !(node instanceof HTMLElement && (
+          node.classList.contains('awards-save-image') || node.classList.contains('award-card-delete')
+        )),
+        style: {
+          maxHeight: 'none',
+          height: `${element.scrollHeight}px`,
+          overflow: 'visible',
+        },
+      })
+      const fileName = listTitle.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+      const link = document.createElement('a')
+      link.download = `${fileName || 'game-awards'}.png`
+      link.href = dataUrl
+      link.click()
+    } catch (error) {
+      console.error('Awards list image export failed:', error)
+      setCaptureError('Could not create the image. Please try again.')
+    } finally {
+      setIsCapturing(false)
+    }
   }
 
   if (!ready) return null
@@ -112,7 +183,21 @@ export default function AwardsListPage() {
           </div>
         </section>
 
-        <section className="awards-grid" aria-label="Game award categories">
+        <div className="awards-list-capture" ref={listCaptureRef}>
+          <div className="awards-board-heading">
+            <input
+              className="awards-board-title"
+              aria-label="Edit list title"
+              value={listTitle}
+              maxLength={64}
+              onChange={(event) => setListTitle(event.target.value)}
+            />
+            <button className="capture-button awards-save-image" type="button" onClick={captureAwardsList} disabled={isCapturing}>
+              <span className="capture-button-icon"><Download aria-hidden="true" size={15} /></span>
+              <span>{isCapturing ? 'Creating Image...' : 'Save as Image'}</span>
+            </button>
+          </div>
+          <section className="awards-grid" aria-label="Game award categories">
           {awards.map((award) => (
             <article className={`award-card ${award.game ? 'has-game' : ''}`} key={award.id}>
               <button
@@ -145,7 +230,9 @@ export default function AwardsListPage() {
             <span className="award-add-icon"><Plus aria-hidden="true" /></span>
             <span>Add a category</span>
           </button>
-        </section>
+          </section>
+        </div>
+        {captureError && <p className="awards-export-status" role="status">{captureError}</p>}
 
         {selectedAward && (
           <div className="award-picker-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedId(null) }}>
