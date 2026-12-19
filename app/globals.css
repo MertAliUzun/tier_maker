@@ -2093,7 +2093,7 @@ body {
 @media (hover: none) { .awards-list-delete:not(:disabled) { opacity: 1; pointer-events: auto; transform: none; } }
 .awards-list-capture { width: 100%; }
 .awards-board-heading { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr); align-items: center; gap: 14px; padding: 0 0 14px; }
-.awards-board-title { grid-column: 2; width: 100%; min-width: 0; padding: 4px 0; border: 0; border-radius: 5px; outline: 0; background: linear-gradient(100deg, var(--ui-text) 8%, var(--ui-accent) 88%); background-clip: text; color: var(--ui-accent); -webkit-text-fill-color: transparent; -webkit-background-clip: text; caret-color: var(--ui-accent); font-family: var(--font-dm-serif), serif; font-size: clamp(22px, 3.6vw, 64px); font-weight: 400; letter-spacing: -.025em; text-align: center; text-overflow: ellipsis; }
+.awards-board-title { grid-column: 2; width: 100%; min-width: 0; padding: 4px 0; border: 0; border-radius: 5px; outline: 0; background: linear-gradient(100deg, var(--ui-text) 8%, var(--ui-accent) 88%); background-clip: text; color: var(--ui-accent); -webkit-text-fill-color: transparent; -webkit-background-clip: text; caret-color: var(--ui-accent); font-family: var(--font-dm-serif), serif; font-size: clamp(22px, 4.2vw, 64px); font-weight: 400; letter-spacing: -.025em; text-align: center; text-overflow: ellipsis; }
 .awards-board-title:focus-visible { box-shadow: 0 2px 0 var(--ui-accent); }
 .awards-save-image { grid-column: 3; justify-self: end; min-height: 40px; height: 40px; }
 .awards-export-status { margin: 0 0 12px; color: var(--ui-muted); font-size: 14px; }
