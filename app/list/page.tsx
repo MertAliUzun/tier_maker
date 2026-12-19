@@ -408,7 +408,17 @@ export default function AwardsListPage() {
                     : error ? <p role="status">{error.message}</p>
                       : data?.items.length ? data.items.map((game) => (
                         <button className="award-result" type="button" role="option" aria-selected={selectedAward.game?.id === game.id} key={game.id} onClick={() => { updateAward(selectedAward.id, { game }); setSelectedId(null) }}>
-                          {game.image ? <img src={game.image} alt="" loading="lazy" /> : <span className="award-result-placeholder"><Gamepad2 aria-hidden="true" /></span>}
+                          {game.image ? (
+  <span
+    className="award-result-image"
+    style={{ backgroundImage: `url("${game.image}")` }}
+    aria-hidden="true"
+  />
+) : (
+  <span className="award-result-placeholder">
+    <Gamepad2 aria-hidden="true" />
+  </span>
+)}
                           <span>{game.label}</span><Plus aria-hidden="true" />
                         </button>
                       )) : <p>No games found. Try another title.</p>}
