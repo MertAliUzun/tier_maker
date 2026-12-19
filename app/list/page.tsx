@@ -128,11 +128,17 @@ export default function AwardsListPage() {
     setCaptureError('')
     await new Promise((resolve) => window.setTimeout(resolve, 100))
 
+    const addCategoryButton = element.querySelector<HTMLElement>('.award-add-card')
+    const originalAddButtonDisplay = addCategoryButton?.style.display
+
     try {
+      if (addCategoryButton) addCategoryButton.style.display = 'none'
+      const captureWidth = element.scrollWidth
+      const captureHeight = element.scrollHeight
       const dataUrl = await toPng(element, {
         pixelRatio: 2,
-        width: element.scrollWidth,
-        height: element.scrollHeight,
+        width: captureWidth,
+        height: captureHeight,
         filter: (node) => !(node instanceof HTMLElement && (
           node.classList.contains('awards-save-image') ||
           node.classList.contains('award-card-delete') ||
@@ -140,7 +146,7 @@ export default function AwardsListPage() {
         )),
         style: {
           maxHeight: 'none',
-          height: `${element.scrollHeight}px`,
+          height: `${captureHeight}px`,
           overflow: 'visible',
         },
       })
@@ -153,6 +159,7 @@ export default function AwardsListPage() {
       console.error('Awards list image export failed:', error)
       setCaptureError('Could not create the image. Please try again.')
     } finally {
+      if (addCategoryButton) addCategoryButton.style.display = originalAddButtonDisplay ?? ''
       setIsCapturing(false)
     }
   }
