@@ -2135,7 +2135,7 @@ body {
 .award-results > p { margin: 12px 3px; color: var(--ui-muted); font-size: 12px; }
 .award-result { display: flex; min-height: 54px; align-items: center; gap: 11px; padding: 6px 10px; border: 1px solid transparent; border-radius: 9px; background: transparent; color: var(--ui-text); text-align: left; font: 650 12px var(--font-dm-sans), sans-serif; cursor: pointer; }
 .award-result:hover, .award-result[aria-selected="true"] { border-color: var(--ui-line); background: var(--ui-bg); }
-.award-result img, .award-result-placeholder { width: 34px; height: 42px; flex: 0 0 auto; border-radius: 4px; object-fit: cover; background: var(--ui-bg); }
+.award-result img, .award-result-placeholder { width: 34px; height: 42px; flex: 0 0 auto; border-radius: 4px; background-size: cover; background-position: center; cover; background: var(--ui-bg); }
 .award-result-placeholder { display: grid; place-items: center; color: var(--ui-muted); }
 .award-result-placeholder svg { width: 17px; height: 17px; }
 .award-result > span:nth-child(2) { flex: 1; }
