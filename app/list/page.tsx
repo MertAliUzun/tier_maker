@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import useSWR from 'swr'
-import { ArrowLeft, Download, Gamepad2, Plus, Search, X } from 'lucide-react'
+import { Download, Gamepad2, Plus, Search, X } from 'lucide-react'
 import { toPng } from 'html-to-image'
 
 type Game = { id: string; label: string; image?: string; tierId: string | null }
@@ -134,7 +134,9 @@ export default function AwardsListPage() {
         width: element.scrollWidth,
         height: element.scrollHeight,
         filter: (node) => !(node instanceof HTMLElement && (
-          node.classList.contains('awards-save-image') || node.classList.contains('award-card-delete')
+          node.classList.contains('awards-save-image') ||
+          node.classList.contains('award-card-delete') ||
+          node.classList.contains('award-add-card')
         )),
         style: {
           maxHeight: 'none',
@@ -172,7 +174,6 @@ export default function AwardsListPage() {
 
       <div className="workspace awards-workspace">
         <section className="awards-intro">
-          <a href="/" className="awards-back"><ArrowLeft aria-hidden="true" /> Back to tier maker</a>
           <div className="awards-title-row">
             <div>
               <p className="awards-eyebrow">YOUR YEAR IN GAMES</p>

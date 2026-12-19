@@ -2060,14 +2060,11 @@ body {
 .awards-workspace { max-width: 1240px; }
 .awards-intro { display: flex; flex-direction: column; gap: 22px; padding: 27px 0 25px; }
 .awards-list-capture { width: 100%; }
-.awards-board-heading { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 0 0 14px; }
-.awards-board-title { width: 100%; min-width: 0; padding: 4px 0; border: 0; border-radius: 5px; outline: 0; background: transparent; color: var(--ui-text); font-family: var(--font-dm-serif), serif; font-size: clamp(22px, 2.6vw, 30px); font-weight: 400; letter-spacing: -.025em; text-overflow: ellipsis; }
+.awards-board-heading { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr); align-items: center; gap: 14px; padding: 0 0 14px; }
+.awards-board-title { grid-column: 2; width: 100%; min-width: 0; padding: 4px 0; border: 0; border-radius: 5px; outline: 0; background: linear-gradient(100deg, var(--ui-text) 8%, var(--ui-accent) 88%); background-clip: text; color: var(--ui-accent); -webkit-text-fill-color: transparent; -webkit-background-clip: text; caret-color: var(--ui-accent); font-family: var(--font-dm-serif), serif; font-size: clamp(22px, 2.6vw, 30px); font-weight: 400; letter-spacing: -.025em; text-align: center; text-overflow: ellipsis; }
 .awards-board-title:focus-visible { box-shadow: 0 2px 0 var(--ui-accent); }
-.awards-save-image { min-height: 40px; height: 40px; }
+.awards-save-image { grid-column: 3; justify-self: end; min-height: 40px; height: 40px; }
 .awards-export-status { margin: 0 0 12px; color: var(--ui-muted); font-size: 14px; }
-.awards-back { display: inline-flex; align-items: center; gap: 7px; color: var(--ui-muted); font-size: 12px; font-weight: 650; text-decoration: none; }
-.awards-back:hover { color: var(--ui-text); }
-.awards-back svg { width: 15px; height: 15px; }
 .awards-title-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; }
 .awards-eyebrow { margin: 0 0 9px; color: var(--ui-accent); font-size: 10px; font-weight: 800; letter-spacing: .16em; }
 .awards-title-row h1 { margin: 0; font-family: var(--font-dm-serif), serif; font-size: clamp(34px, 5vw, 54px); font-weight: 400; letter-spacing: -.035em; line-height: 1.08; }
@@ -2122,9 +2119,9 @@ body {
   .awards-nav a { padding: 8px; font-size: 11px; }
   .awards-workspace { padding-inline: 16px; }
   .awards-intro { padding-top: 18px; }
-  .awards-board-heading { gap: 8px; padding-bottom: 12px; }
-  .awards-board-title { font-size: 22px; }
-  .awards-save-image { min-height: 40px; height: 40px; gap: 6px; padding-inline: 9px; font-size: 12px; }
+  .awards-board-heading { grid-template-columns: minmax(0, 1fr); gap: 8px; padding-bottom: 12px; }
+  .awards-board-title { grid-column: 1; grid-row: 2; font-size: 22px; }
+  .awards-save-image { grid-column: 1; grid-row: 1; min-height: 40px; height: 40px; gap: 6px; padding-inline: 9px; justify-self: end; font-size: 12px; }
   .awards-title-row { align-items: flex-start; flex-direction: column; gap: 13px; }
   .awards-title-row h1 { font-size: 37px; }
   .awards-lede { font-size: 13px; }
