@@ -2,14 +2,9 @@
 
 import { useState } from 'react'
 import type { FormEvent, KeyboardEvent } from 'react'
-import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Plus, X } from 'lucide-react'
 
-type ListChoice = {
-  id: string
-  title: string
-  categoryCount: number
-  pickedCount: number
-}
+type ListChoice = { id: string; title: string }
 
 type AwardsListManagerProps = {
   lists: ListChoice[]
@@ -17,6 +12,7 @@ type AwardsListManagerProps = {
   onSelectList: (id: string) => void
   onMoveList: (id: string, direction: -1 | 1) => void
   onCreateList: (title: string) => void
+  onDeleteList: (id: string) => void
 }
 
 export function AwardsListManager({
@@ -25,6 +21,7 @@ export function AwardsListManager({
   onSelectList,
   onMoveList,
   onCreateList,
+  onDeleteList,
 }: AwardsListManagerProps) {
   const [isCreating, setIsCreating] = useState(false)
   const [draftTitle, setDraftTitle] = useState('')
@@ -68,63 +65,64 @@ export function AwardsListManager({
     setIsCreating(false)
   }
 
-  return (
-    <section className="awards-list-manager" aria-labelledby="awards-list-manager-heading">
-      <div className="awards-list-manager-heading">
-        <div>
-          <p className="awards-eyebrow">YOUR COLLECTION</p>
-          <h2 id="awards-list-manager-heading">Choose a list</h2>
-        </div>
-        <div className="awards-list-manager-summary">
-          <span>{lists.length} {lists.length === 1 ? 'list' : 'lists'}</span>
-          <span aria-hidden="true">·</span>
-          <span>Use arrows to reorder</span>
-        </div>
-      </div>
+  function confirmDeleteList(list: ListChoice) {
+    const title = list.title || 'Untitled list'
+    if (lists.length === 1) return
+    if (window.confirm(`Delete “${title}”? Its categories and picks will be removed from this device.`)) {
+      onDeleteList(list.id)
+    }
+  }
 
+  return (
+    <section className="awards-list-manager" aria-label="Awards lists">
       <ul className="awards-list-chooser" aria-label="Your awards lists">
         {lists.map((list, index) => {
           const isActive = list.id === activeListId
           const accessibleTitle = list.title || 'Untitled list'
 
           return (
-            <li className={`awards-list-card${isActive ? ' is-active' : ''}`} key={list.id}>
+            <li className="awards-list-item" key={list.id}>
               <button
-                className="awards-list-select"
+                className="awards-list-reorder"
                 type="button"
-                aria-pressed={isActive}
-                onClick={() => onSelectList(list.id)}
+                aria-label={`Move ${accessibleTitle} left`}
+                title="Move left"
+                disabled={index === 0}
+                onClick={() => onMoveList(list.id, -1)}
               >
-                <span className="awards-list-select-heading">
-                  <span className="awards-list-name">{accessibleTitle}</span>
-                  {isActive && <span className="awards-list-current">Current</span>}
-                </span>
-                <span className="awards-list-meta">
-                  <span>{list.categoryCount} categories</span>
-                  <span aria-hidden="true">·</span>
-                  <span>{list.pickedCount} picked</span>
-                </span>
+                <ArrowLeft aria-hidden="true" />
               </button>
-              <div className="awards-list-order" aria-label={`Reorder ${accessibleTitle}`}>
+              <div className={`awards-list-card${isActive ? ' is-active' : ''}`}>
                 <button
+                  className="awards-list-select"
                   type="button"
-                  aria-label={`Move ${accessibleTitle} earlier`}
-                  title="Move earlier"
-                  disabled={index === 0}
-                  onClick={() => onMoveList(list.id, -1)}
+                  aria-pressed={isActive}
+                  title={accessibleTitle}
+                  onClick={() => onSelectList(list.id)}
                 >
-                  <ArrowUp aria-hidden="true" />
+                  {accessibleTitle}
                 </button>
                 <button
+                  className="awards-list-delete"
                   type="button"
-                  aria-label={`Move ${accessibleTitle} later`}
-                  title="Move later"
-                  disabled={index === lists.length - 1}
-                  onClick={() => onMoveList(list.id, 1)}
+                  aria-label={`Delete ${accessibleTitle}`}
+                  title={lists.length === 1 ? 'At least one list must remain' : `Delete ${accessibleTitle}`}
+                  disabled={lists.length === 1}
+                  onClick={() => confirmDeleteList(list)}
                 >
-                  <ArrowDown aria-hidden="true" />
+                  <X aria-hidden="true" />
                 </button>
               </div>
+              <button
+                className="awards-list-reorder"
+                type="button"
+                aria-label={`Move ${accessibleTitle} right`}
+                title="Move right"
+                disabled={index === lists.length - 1}
+                onClick={() => onMoveList(list.id, 1)}
+              >
+                <ArrowRight aria-hidden="true" />
+              </button>
             </li>
           )
         })}
@@ -137,7 +135,7 @@ export function AwardsListManager({
                 type="text"
                 autoFocus
                 maxLength={64}
-                placeholder="Name your list"
+                placeholder="List name"
                 value={draftTitle}
                 aria-invalid={Boolean(createError)}
                 aria-describedby={createError ? 'awards-list-create-error' : undefined}
@@ -148,7 +146,7 @@ export function AwardsListManager({
                 }}
               />
               <div className="awards-list-create-actions">
-                <button className="awards-list-create-submit" type="submit">Create list</button>
+                <button className="awards-list-create-submit" type="submit">Add</button>
                 <button className="awards-list-create-cancel" type="button" onClick={closeCreateForm} aria-label="Cancel creating a list">
                   <X aria-hidden="true" />
                 </button>
@@ -159,8 +157,8 @@ export function AwardsListManager({
         ) : (
           <li className="awards-list-add-wrap">
             <button className="awards-list-add" type="button" onClick={openCreateForm}>
-              <span className="awards-list-add-icon"><Plus aria-hidden="true" /></span>
-              <span>Create custom list</span>
+              <Plus aria-hidden="true" />
+              <span>Add list</span>
             </button>
           </li>
         )}

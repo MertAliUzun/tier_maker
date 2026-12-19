@@ -217,6 +217,21 @@ export default function AwardsListPage() {
     setQuery('')
   }
 
+  function deleteList(id: string) {
+    if (lists.length <= 1) return
+    const deletedIndex = lists.findIndex((list) => list.id === id)
+    if (deletedIndex < 0) return
+
+    const remainingLists = lists.filter((list) => list.id !== id)
+    setLists(remainingLists)
+
+    if (activeListId === id) {
+      setActiveListId(remainingLists[Math.min(deletedIndex, remainingLists.length - 1)].id)
+      setSelectedId(null)
+      setQuery('')
+    }
+  }
+
   function updateListTitle(title: string) {
     setLists((current) => current.map((list) => list.id === activeListId ? { ...list, title } : list))
   }
@@ -313,16 +328,12 @@ export default function AwardsListPage() {
         </section>
 
         <AwardsListManager
-          lists={lists.map((list) => ({
-            id: list.id,
-            title: list.title,
-            categoryCount: list.awards.length,
-            pickedCount: list.awards.filter((award) => award.game).length,
-          }))}
+          lists={lists.map(({ id, title }) => ({ id, title }))}
           activeListId={activeList?.id ?? activeListId}
           onSelectList={selectList}
           onMoveList={moveList}
           onCreateList={addList}
+          onDeleteList={deleteList}
         />
 
         <div className="awards-list-capture" ref={listCaptureRef}>
