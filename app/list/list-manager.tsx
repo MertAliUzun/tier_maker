@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import type { FormEvent, KeyboardEvent } from 'react'
-import { ArrowLeft, ArrowRight, Plus, X } from 'lucide-react'
+import { ArrowLeft, Plus, X } from 'lucide-react'
 
 type ListChoice = { id: string; title: string }
 
@@ -82,17 +82,17 @@ export function AwardsListManager({
 
           return (
             <li className="awards-list-item" key={list.id}>
-              <button
-                className="awards-list-reorder"
-                type="button"
-                aria-label={`Move ${accessibleTitle} left`}
-                title="Move left"
-                disabled={index === 0}
-                onClick={() => onMoveList(list.id, -1)}
-              >
-                <ArrowLeft aria-hidden="true" />
-              </button>
               <div className={`awards-list-card${isActive ? ' is-active' : ''}`}>
+                <button
+                  className="awards-list-reorder"
+                  type="button"
+                  aria-label={`Move ${accessibleTitle} left`}
+                  title="Move left"
+                  disabled={index === 0}
+                  onClick={() => onMoveList(list.id, -1)}
+                >
+                  <ArrowLeft aria-hidden="true" />
+                </button>
                 <button
                   className="awards-list-select"
                   type="button"
@@ -113,16 +113,6 @@ export function AwardsListManager({
                   <X aria-hidden="true" />
                 </button>
               </div>
-              <button
-                className="awards-list-reorder"
-                type="button"
-                aria-label={`Move ${accessibleTitle} right`}
-                title="Move right"
-                disabled={index === lists.length - 1}
-                onClick={() => onMoveList(list.id, 1)}
-              >
-                <ArrowRight aria-hidden="true" />
-              </button>
             </li>
           )
         })}
