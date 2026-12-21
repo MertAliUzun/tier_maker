@@ -89,7 +89,23 @@ export default function AwardsListPage() {
   const [ready, setReady] = useState(false)
   const [isCapturing, setIsCapturing] = useState(false)
   const [captureError, setCaptureError] = useState('')
+  const [pendingDeleteAward, setPendingDeleteAward] = useState<Award | null>(null)
+  const cancelAwardDeleteRef = useRef<HTMLButtonElement>(null)
+  const awardDeleteTriggerRef = useRef<HTMLButtonElement | null>(null)
   const listCaptureRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (pendingDeleteAward) {
+      cancelAwardDeleteRef.current?.focus()
+      return
+    }
+
+    const trigger = awardDeleteTriggerRef.current
+    awardDeleteTriggerRef.current = null
+    if (!trigger) return
+    if (trigger.isConnected) trigger.focus()
+    else document.querySelector<HTMLButtonElement>('.award-add-card')?.focus()
+  }, [pendingDeleteAward])
 
   useEffect(() => {
     let restoredLists: AwardsList[] | null = null
@@ -257,6 +273,32 @@ export default function AwardsListPage() {
     if (selectedId === id) setSelectedId(null)
   }
 
+  function requestDeleteAward(award: Award, trigger: HTMLButtonElement) {
+    awardDeleteTriggerRef.current = trigger
+    setPendingDeleteAward(award)
+  }
+
+  function handleAwardDeleteDialogKeyDown(event: React.KeyboardEvent<HTMLElement>) {
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      setPendingDeleteAward(null)
+      return
+    }
+
+    if (event.key === 'Tab') {
+      event.preventDefault()
+      const buttons = event.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')
+      const nextIndex = Array.from(buttons).indexOf(document.activeElement as HTMLButtonElement) === 0 ? 1 : 0
+      buttons[nextIndex]?.focus()
+    }
+  }
+
+  function confirmDeleteAward() {
+    if (!pendingDeleteAward) return
+    deleteAward(pendingDeleteAward.id)
+    setPendingDeleteAward(null)
+  }
+
   async function captureAwardsList() {
     const element = listCaptureRef.current
     if (!element || isCapturing) return
@@ -272,6 +314,8 @@ export default function AwardsListPage() {
       if (addCategoryButton) addCategoryButton.style.display = 'none'
       const captureWidth = element.scrollWidth
       const captureHeight = element.scrollHeight
+      const captureImages = Array.from(element.querySelectorAll('img'))
+      await Promise.all(captureImages.map((image) => image.decode().catch(() => undefined)))
       const dataUrl = await toPng(element, {
         pixelRatio: 2,
         width: captureWidth,
@@ -357,10 +401,10 @@ export default function AwardsListPage() {
               <button
                 type="button"
                 className="award-card-art"
-                style={award.game?.image ? { backgroundImage: `linear-gradient(180deg, transparent 22%, rgba(8, 10, 12, .91) 100%), url("${award.game.image}")` } : undefined}
                 onClick={() => { setSelectedId(award.id); setQuery('') }}
                 aria-label={`Choose a game for ${award.title}`}
               >
+                {award.game?.image && <img className="award-card-image" src={award.game.image} alt="" crossOrigin="anonymous" />}
                 {!award.game && <span className="award-card-empty"><Gamepad2 aria-hidden="true" /><span>Choose a winner</span></span>}
                 {award.game && <span className="award-game-name">{award.game.label}</span>}
               </button>
@@ -374,7 +418,7 @@ export default function AwardsListPage() {
               <button
                 type="button"
                 className="award-card-delete"
-                onClick={() => deleteAward(award.id)}
+                onClick={(event) => requestDeleteAward(award, event.currentTarget)}
                 aria-label={`Delete ${award.title || 'category'}`}
                 title={`Delete ${award.title || 'category'}`}
               ><X aria-hidden="true" /></button>
@@ -414,6 +458,40 @@ export default function AwardsListPage() {
                       )) : <p>No games found. Try another title.</p>}
               </div>
               {selectedAward.game && <button className="award-clear-winner" type="button" onClick={() => { updateAward(selectedAward.id, { game: null }); setSelectedId(null) }}>Remove selected winner</button>}
+            </section>
+          </div>
+        )}
+        {pendingDeleteAward && (
+          <div
+            className="list-delete-backdrop"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) setPendingDeleteAward(null)
+            }}
+          >
+            <section
+              className="list-delete-dialog"
+              role="alertdialog"
+              aria-modal="true"
+              aria-labelledby="award-delete-title"
+              aria-describedby="award-delete-description"
+              onKeyDown={handleAwardDeleteDialogKeyDown}
+            >
+              <p className="awards-eyebrow">REMOVE CATEGORY</p>
+              <h2 id="award-delete-title">Delete “{pendingDeleteAward.title || 'Untitled category'}”?</h2>
+              <p id="award-delete-description">This category and its selected game will be removed from this list. This can&apos;t be undone.</p>
+              <div className="list-delete-actions">
+                <button
+                  ref={cancelAwardDeleteRef}
+                  className="list-delete-cancel"
+                  type="button"
+                  onClick={() => setPendingDeleteAward(null)}
+                >
+                  Keep category
+                </button>
+                <button className="list-delete-confirm" type="button" onClick={confirmDeleteAward}>
+                  Delete category
+                </button>
+              </div>
             </section>
           </div>
         )}

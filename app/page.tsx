@@ -417,11 +417,7 @@ if (overId === "trash-drop-zone") {
     return;
   }
 
-  setCurrentItems((current) =>
-    current.filter(
-      (item) => item.id !== activeId
-    )
-  );
+  deleteItem(activeId);
 
   return;
 }
@@ -2091,7 +2087,7 @@ function TierRow({
     React.SetStateAction<Tier[]>
   >
   onRemove: () => void
-  onDeleteItem: (itemId: string) => void
+  onDeleteItem: (itemId: string, trigger?: HTMLButtonElement) => void
   }) {
   const {
     attributes,
@@ -2291,7 +2287,7 @@ function ItemCard({
 }: {
   item: Item
   mode: 'text' | 'image'
-  onDelete: (itemId: string) => void
+  onDelete: (itemId: string, trigger?: HTMLButtonElement) => void
 }) {
   const {
     attributes,
@@ -2349,7 +2345,7 @@ function ItemCard({
   onMouseDown={(event) => event.stopPropagation()}
   onClick={(event) => {
   event.stopPropagation()
-  onDelete(item.id)
+  onDelete(item.id, event.currentTarget)
   }}
   >
   <X aria-hidden="true" />
