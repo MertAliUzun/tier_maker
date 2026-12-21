@@ -297,6 +297,22 @@ export default function Page() {
   const [unrankedQuery, setUnrankedQuery] = useState('')
   const [unrankedPosition, setUnrankedPosition] = useState<'side' | 'bottom'>('side')
   const [activeId, setActiveId] = useState<string | null>(null)
+  const [pendingItemDelete, setPendingItemDelete] = useState<Item | null>(null)
+  const cancelItemDeleteRef = useRef<HTMLButtonElement>(null)
+  const deleteItemTriggerRef = useRef<HTMLButtonElement | null>(null)
+
+  useEffect(() => {
+    if (pendingItemDelete) {
+      cancelItemDeleteRef.current?.focus()
+      return
+    }
+
+    if (deleteItemTriggerRef.current) {
+      const trigger = deleteItemTriggerRef.current
+      deleteItemTriggerRef.current = null
+      if (trigger.isConnected) trigger.focus()
+    }
+  }, [pendingItemDelete])
 
   const textRef = useRef<HTMLInputElement>(null)
   const csvRef = useRef<HTMLInputElement>(null)
@@ -339,6 +355,35 @@ export default function Page() {
 
   function deleteItem(itemId: string) {
     setCurrentItems((current) => current.filter((item) => item.id !== itemId))
+  }
+
+  function requestDeleteItem(itemId: string, trigger?: HTMLButtonElement) {
+    const item = visibleItems.find((current) => current.id === itemId)
+    if (!item) return
+
+    deleteItemTriggerRef.current = trigger ?? null
+    setPendingItemDelete(item)
+  }
+
+  function confirmDeleteItem() {
+    if (!pendingItemDelete) return
+    deleteItem(pendingItemDelete.id)
+    setPendingItemDelete(null)
+  }
+
+  function handleItemDeleteDialogKeyDown(event: React.KeyboardEvent<HTMLElement>) {
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      setPendingItemDelete(null)
+      return
+    }
+
+    if (event.key === 'Tab') {
+      event.preventDefault()
+      const buttons = event.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')
+      const nextIndex = Array.from(buttons).indexOf(document.activeElement as HTMLButtonElement) === 0 ? 1 : 0
+      buttons[nextIndex]?.focus()
+    }
   }
 
   function setCurrentItems(
@@ -417,11 +462,7 @@ if (overId === "trash-drop-zone") {
     return;
   }
 
-  setCurrentItems((current) =>
-    current.filter(
-      (item) => item.id !== activeId
-    )
-  );
+  requestDeleteItem(activeId);
 
   return;
 }
@@ -1597,7 +1638,7 @@ if (overId === "trash-drop-zone") {
                   setTiers
                   }
                   onRemove={() => removeTier(tier.id)}
-                  onDeleteItem={deleteItem}
+                  onDeleteItem={requestDeleteItem}
                       />
                     )
                   )}
@@ -1704,7 +1745,7 @@ if (overId === "trash-drop-zone") {
                 key={item.id}
                 item={item}
                 mode={item.image ? 'image' : 'text'}
-                onDelete={deleteItem}
+                onDelete={requestDeleteItem}
               />
                     )
                   )}
@@ -2021,6 +2062,41 @@ if (overId === "trash-drop-zone") {
         </div>
         </main>
 
+        {pendingItemDelete && (
+          <div
+            className="list-delete-backdrop"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) setPendingItemDelete(null)
+            }}
+          >
+            <section
+              className="list-delete-dialog"
+              role="alertdialog"
+              aria-modal="true"
+              aria-labelledby="item-delete-title"
+              aria-describedby="item-delete-description"
+              onKeyDown={handleItemDeleteDialogKeyDown}
+            >
+              <p className="awards-eyebrow">REMOVE ITEM</p>
+              <h2 id="item-delete-title">Delete “{pendingItemDelete.label}”?</h2>
+              <p id="item-delete-description">This item will be removed from your tier list. This can&apos;t be undone.</p>
+              <div className="list-delete-actions">
+                <button
+                  ref={cancelItemDeleteRef}
+                  className="list-delete-cancel"
+                  type="button"
+                  onClick={() => setPendingItemDelete(null)}
+                >
+                  Keep item
+                </button>
+                <button className="list-delete-confirm" type="button" onClick={confirmDeleteItem}>
+                  Delete item
+                </button>
+              </div>
+            </section>
+          </div>
+        )}
+
         {isCapturing && (
           <div className="capture-overlay">
             <div className="capture-modal">
@@ -2091,7 +2167,7 @@ function TierRow({
     React.SetStateAction<Tier[]>
   >
   onRemove: () => void
-  onDeleteItem: (itemId: string) => void
+  onDeleteItem: (itemId: string, trigger?: HTMLButtonElement) => void
   }) {
   const {
     attributes,
@@ -2291,7 +2367,7 @@ function ItemCard({
 }: {
   item: Item
   mode: 'text' | 'image'
-  onDelete: (itemId: string) => void
+  onDelete: (itemId: string, trigger?: HTMLButtonElement) => void
 }) {
   const {
     attributes,
@@ -2349,7 +2425,7 @@ function ItemCard({
   onMouseDown={(event) => event.stopPropagation()}
   onClick={(event) => {
   event.stopPropagation()
-  onDelete(item.id)
+  onDelete(item.id, event.currentTarget)
   }}
   >
   <X aria-hidden="true" />
