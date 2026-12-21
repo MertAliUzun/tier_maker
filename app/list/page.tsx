@@ -272,6 +272,8 @@ export default function AwardsListPage() {
       if (addCategoryButton) addCategoryButton.style.display = 'none'
       const captureWidth = element.scrollWidth
       const captureHeight = element.scrollHeight
+      const captureImages = Array.from(element.querySelectorAll('img'))
+      await Promise.all(captureImages.map((image) => image.decode().catch(() => undefined)))
       const dataUrl = await toPng(element, {
         pixelRatio: 2,
         width: captureWidth,
@@ -357,10 +359,10 @@ export default function AwardsListPage() {
               <button
                 type="button"
                 className="award-card-art"
-                style={award.game?.image ? { backgroundImage: `linear-gradient(180deg, transparent 22%, rgba(8, 10, 12, .91) 100%), url("${award.game.image}")` } : undefined}
                 onClick={() => { setSelectedId(award.id); setQuery('') }}
                 aria-label={`Choose a game for ${award.title}`}
               >
+                {award.game?.image && <img className="award-card-image" src={award.game.image} alt="" crossOrigin="anonymous" />}
                 {!award.game && <span className="award-card-empty"><Gamepad2 aria-hidden="true" /><span>Choose a winner</span></span>}
                 {award.game && <span className="award-game-name">{award.game.label}</span>}
               </button>
