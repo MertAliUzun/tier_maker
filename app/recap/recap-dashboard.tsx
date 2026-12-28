@@ -297,69 +297,264 @@ function DeveloperCard({
   )
 }
 
-function MonthRect({
-  rect,
-  columnIndex,
-  monthName,
-}: {
+type TreemapEntry<T> = { item: T; value: number }
+type TreemapBox<T> = { item: T; x: number; y: number; w: number; h: number }
+
+const TREEMAP_FALLBACK_SIZE = { width: 820, height: 380 }
+const MONTH_GAP = 2
+const TILE_GAP = 1.5
+
+function worstAspect(areas: number[], side: number) {
+  const sum = areas.reduce((total, area) => total + area, 0)
+  const max = Math.max(...areas)
+  const min = Math.min(...areas)
+  return Math.max((side * side * max) / (sum * sum), (sum * sum) / (side * side * min))
+}
+
+function squarify<T>(entries: TreemapEntry<T>[], x: number, y: number, w: number, h: number): TreemapBox<T>[] {
+  const positive = entries.filter((entry) => entry.value > 0).sort((a, b) => b.value - a.value)
+  const totalValue = positive.reduce((sum, entry) => sum + entry.value, 0)
+  if (totalValue <= 0 || w <= 0 || h <= 0) return []
+
+  const areas = positive.map((entry) => ({ item: entry.item, area: (entry.value / totalValue) * w * h }))
+  const boxes: TreemapBox<T>[] = []
+  let cx = x
+  let cy = y
+  let cw = w
+  let ch = h
+  let index = 0
+
+  while (index < areas.length) {
+    const side = Math.min(cw, ch)
+    const row = [areas[index].area]
+    let next = index + 1
+
+    while (next < areas.length) {
+      const candidate = [...row, areas[next].area]
+      if (worstAspect(candidate, side) <= worstAspect(row, side)) {
+        row.push(areas[next].area)
+        next += 1
+      } else {
+        break
+      }
+    }
+
+    const rowArea = row.reduce((total, area) => total + area, 0)
+    let cursor = index
+    if (cw >= ch) {
+      const rowWidth = rowArea / ch
+      let oy = cy
+      for (const area of row) {
+        const height = area / rowWidth
+        boxes.push({ item: areas[cursor].item, x: cx, y: oy, w: rowWidth, h: height })
+        oy += height
+        cursor += 1
+      }
+      cx += rowWidth
+      cw -= rowWidth
+    } else {
+      const rowHeight = rowArea / cw
+      let ox = cx
+      for (const area of row) {
+        const width = area / rowHeight
+        boxes.push({ item: areas[cursor].item, x: ox, y: cy, w: width, h: rowHeight })
+        ox += width
+        cursor += 1
+      }
+      cy += rowHeight
+      ch -= rowHeight
+    }
+    index = next
+  }
+
+  return boxes
+}
+
+function treemapPercentStyle(box: { x: number; y: number; w: number; h: number }, width: number, height: number, inset = 0): CSSProperties {
+  return {
+    left: `${((box.x + inset) / width) * 100}%`,
+    top: `${((box.y + inset) / height) * 100}%`,
+    width: `${(Math.max(box.w - inset * 2, 0) / width) * 100}%`,
+    height: `${(Math.max(box.h - inset * 2, 0) / height) * 100}%`,
+  }
+}
+
+type TreemapHover = {
+  key: string
+  column: MonthColumn
   rect: MonthRect
-  columnIndex: number
-  monthName: string
-}) {
-  const [open, setOpen] = useState(false)
-  const popoverId = useId()
-  const hours = formatHours(rect.minutes)
-  const side = columnIndex < 6 ? 'is-right' : 'is-left'
-  const ariaLabel =
-    rect.kind === 'game'
-      ? `${rect.name}, ${hours} hours in ${monthName}`
-      : `Other in ${monthName}: ${rect.games.length} ${rect.games.length === 1 ? 'game' : 'games'}, ${hours} hours`
+  left: number
+  top: number
+  below: boolean
+}
+
+function MonthTreemap({ columns, ariaLabel }: { columns: MonthColumn[]; ariaLabel: string }) {
+  const containerRef = useRef<HTMLDivElement>(null)
+  const tooltipId = useId()
+  const [size, setSize] = useState(TREEMAP_FALLBACK_SIZE)
+  const [hovered, setHovered] = useState<TreemapHover | null>(null)
+
+  useEffect(() => {
+    const node = containerRef.current
+    if (!node) return
+    const measure = () => {
+      const bounds = node.getBoundingClientRect()
+      if (bounds.width <= 0 || bounds.height <= 0) return
+      setSize((current) =>
+        Math.abs(current.width - bounds.width) < 0.5 && Math.abs(current.height - bounds.height) < 0.5
+          ? current
+          : { width: bounds.width, height: bounds.height },
+      )
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [])
+
+  const layout = useMemo(() => {
+    const { width, height } = size
+    const monthBoxes = squarify(
+      columns.map((column) => ({ item: column, value: column.minutes })),
+      0,
+      0,
+      width,
+      height,
+    )
+
+    return monthBoxes.map((monthBox) => {
+      const column = monthBox.item
+      const innerX = monthBox.x + MONTH_GAP
+      const innerY = monthBox.y + MONTH_GAP
+      const innerW = Math.max(monthBox.w - MONTH_GAP * 2, 0)
+      const innerH = Math.max(monthBox.h - MONTH_GAP * 2, 0)
+      const showLabel = innerW >= 56 && innerH >= 40
+      const labelHeight = showLabel ? 19 : 0
+      const tiles = squarify(
+        column.rects.map((rect) => ({ item: rect, value: rect.minutes })),
+        innerX,
+        innerY + labelHeight,
+        innerW,
+        Math.max(innerH - labelHeight, 0),
+      ).map((box) => ({ rect: box.item, box }))
+
+      return { column, monthBox, showLabel, tiles }
+    })
+  }, [columns, size])
+
+  if (layout.length === 0) {
+    return (
+      <p className="recap-month-treemap is-empty" role="group" aria-label={ariaLabel}>
+        No playtime recorded yet.
+      </p>
+    )
+  }
+
+  function showTip(column: MonthColumn, rect: MonthRect, box: TreemapBox<MonthRect>) {
+    const { width, height } = size
+    const centerX = box.x + box.w / 2
+    const centerY = (box.y + box.h / 2) / height * 100
+    const tipHalf = Math.min(105, Math.max(width / 2 - 8, 0))
+    const leftPx = Math.min(Math.max(centerX, tipHalf + 4), Math.max(width - tipHalf - 4, tipHalf + 4))
+
+    setHovered({
+      key: `${column.monthIndex}-${rect.id}`,
+      column,
+      rect,
+      left: (leftPx / width) * 100,
+      top: centerY,
+      below: centerY < 42,
+    })
+  }
 
   return (
     <div
-      className={`recap-month-rect-wrap${open ? ' is-open' : ''}`}
-      style={{ flexGrow: Math.max(rect.minutes, 0.01) }}
-      onMouseEnter={() => setOpen(true)}
-      onMouseLeave={() => setOpen(false)}
+      ref={containerRef}
+      className="recap-month-treemap"
+      role="group"
+      aria-label={ariaLabel}
+      onMouseLeave={() => setHovered(null)}
+      onClick={() => setHovered(null)}
     >
-      <button
-        type="button"
-        className={`recap-month-rect is-${rect.kind}`}
-        style={{ backgroundColor: rect.color }}
-        aria-label={ariaLabel}
-        aria-describedby={popoverId}
-        onFocus={() => setOpen(true)}
-        onBlur={() => setOpen(false)}
-        onClick={() => setOpen(true)}
-        onKeyDown={(event) => {
-          if (event.key === 'Escape') setOpen(false)
-        }}
-      />
-      <div id={popoverId} role="tooltip" className={`recap-month-rect-pop ${side}`}>
-        {rect.kind === 'game' ? (
-          <>
-            <p className="recap-month-rect-pop-title">{rect.name}</p>
-            <p className="recap-month-rect-pop-line">
-              <strong>{hours} hours</strong> · {rect.share.toFixed(0)}% of {monthName}
-            </p>
-          </>
-        ) : (
-          <>
-            <p className="recap-month-rect-pop-title">{monthName} · Other</p>
-            <p className="recap-month-rect-pop-line">
-              <strong>{hours} hours</strong> · {rect.games.length} {rect.games.length === 1 ? 'game' : 'games'}
-            </p>
-            <ul className="recap-month-rect-pop-list">
-              {rect.games.map((game) => (
-                <li key={game.id}>
-                  <span>{game.name}</span>
-                  <strong>{formatHours(game.minutes)}h</strong>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-      </div>
+      {layout.map(({ column, monthBox, showLabel }) => (
+        <div
+          key={column.monthIndex}
+          className="recap-month-block"
+          style={treemapPercentStyle(monthBox, size.width, size.height, MONTH_GAP)}
+        >
+          {showLabel ? (
+            <span className="recap-month-block-label">
+              <span>{column.label}</span>
+              <strong>{formatHours(column.minutes)}h</strong>
+            </span>
+          ) : null}
+        </div>
+      ))}
+      {layout.flatMap(({ column, tiles }) =>
+        tiles.map(({ rect, box }) => {
+          const key = `${column.monthIndex}-${rect.id}`
+          const isOpen = hovered?.key === key
+          const hours = formatHours(rect.minutes)
+          const ariaLabelRect =
+            rect.kind === 'game'
+              ? `${rect.name}, ${hours} hours in ${column.name}`
+              : `Other in ${column.name}: ${gameCountLabel(rect.games.length)}, ${hours} hours`
+
+          return (
+            <button
+              key={key}
+              type="button"
+              className={`recap-month-tile is-${rect.kind}${isOpen ? ' is-open' : ''}`}
+              style={{ ...treemapPercentStyle(box, size.width, size.height, TILE_GAP), backgroundColor: rect.color }}
+              aria-label={ariaLabelRect}
+              aria-describedby={isOpen ? tooltipId : undefined}
+              onMouseEnter={() => showTip(column, rect, box)}
+              onFocus={() => showTip(column, rect, box)}
+              onBlur={() => setHovered(null)}
+              onClick={(event) => {
+                event.stopPropagation()
+                showTip(column, rect, box)
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape') setHovered(null)
+              }}
+            />
+          )
+        }),
+      )}
+      {hovered ? (
+        <div
+          id={tooltipId}
+          role="tooltip"
+          className={`recap-treemap-tip ${hovered.below ? 'is-below' : 'is-above'}`}
+          style={{ left: `${hovered.left}%`, top: `${hovered.top}%` }}
+        >
+          {hovered.rect.kind === 'game' ? (
+            <>
+              <p className="recap-treemap-tip-title">{hovered.rect.name}</p>
+              <p className="recap-treemap-tip-line">
+                <strong>{formatHours(hovered.rect.minutes)} hours</strong> · {hovered.rect.share.toFixed(0)}% of{' '}
+                {hovered.column.name}
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="recap-treemap-tip-title">{hovered.column.name} · Other</p>
+              <p className="recap-treemap-tip-line">
+                <strong>{formatHours(hovered.rect.minutes)} hours</strong> · {gameCountLabel(hovered.rect.games.length)}
+              </p>
+              <ul className="recap-treemap-tip-list">
+                {hovered.rect.games.map((game) => (
+                  <li key={game.id}>
+                    <span>{game.name}</span>
+                    <strong>{formatHours(game.minutes)}h</strong>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      ) : null}
     </div>
   )
 }
@@ -443,7 +638,6 @@ export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboa
     [months],
   )
 
-  const maxMonthMinutes = Math.max(...monthColumns.map((column) => column.minutes), 0)
   const shownGenreCount = Math.min(genreBreakdown.length, 6)
   const topDevelopers = developerBreakdown.slice(0, 6)
   const maxDeveloperMinutes = topDevelopers[0]?.minutes || 1
@@ -862,56 +1056,23 @@ export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboa
                 <p className="recap-kicker">Month by month</p>
                 <h2 id="recap-months-title">How the year unfolded.</h2>
                 <p>
-                  Every month is a column: taller columns mean more hours, and each block inside is a game sized by its
-                  share of that month&apos;s playtime. Hover a block for the details, or hover &ldquo;Other&rdquo; for
-                  the smaller games.
+                  Each month gets a block sized by its total hours, and inside it every game gets a block sized by its
+                  playtime — bigger months and bigger games take up more space. Hover a tile for the details, or hover
+                  &ldquo;Other&rdquo; for the smaller games.
                 </p>
               </header>
               <div className="recap-card recap-chart-card recap-month-chart-card">
                 <div className="recap-card-head">
                   <div>
                     <h3>Playtime by month added</h3>
-                    <p>Column height is the month&apos;s total hours; blocks split it by game</p>
+                    <p>Block area is proportional to hours — months and games both scale with playtime</p>
                   </div>
                   <span className="recap-card-badge">{gameCountLabel(yearGames.length)}</span>
                 </div>
-                <div
-                  className="recap-month-columns"
-                  role="group"
-                  aria-label={`Stacked column chart of playtime by month: ${monthlyLabel}`}
-                >
-                  {monthColumns.map((column, columnIndex) => {
-                    const heightShare = maxMonthMinutes > 0 ? (column.minutes / maxMonthMinutes) * 100 : 0
-                    return (
-                      <div
-                        key={column.monthIndex}
-                        className={`recap-month-col${column.rects.length === 0 ? ' is-empty' : ''}`}
-                      >
-                        <span className="recap-month-col-hours">
-                          {column.minutes > 0 ? `${formatHours(column.minutes)}h` : '—'}
-                        </span>
-                        <div className="recap-month-col-track">
-                          {column.rects.length > 0 ? (
-                            <div
-                              className="recap-month-col-stack"
-                              style={{ height: `${Math.max(heightShare, 3)}%` }}
-                            >
-                              {column.rects.map((rect) => (
-                                <MonthRect
-                                  key={rect.id}
-                                  rect={rect}
-                                  columnIndex={columnIndex}
-                                  monthName={column.name}
-                                />
-                              ))}
-                            </div>
-                          ) : null}
-                        </div>
-                        <span className="recap-month-col-label">{column.label}</span>
-                      </div>
-                    )
-                  })}
-                </div>
+                <MonthTreemap
+                  columns={monthColumns}
+                  ariaLabel={`Treemap of playtime by month, where block area is proportional to hours: ${monthlyLabel}`}
+                />
               </div>
 
               <div className="recap-month-grid">
