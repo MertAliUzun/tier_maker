@@ -357,6 +357,7 @@ export default function AwardsListPage() {
         <nav className="topbar-switch" aria-label="Main navigation">
           <a href="/">Tier maker</a>
           <a className="topbar-active" href="/list" aria-current="page">Lists</a>
+          <a href="/recap">Recap</a>
         </nav>
       </header>
 

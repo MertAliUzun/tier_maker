@@ -1409,6 +1409,7 @@ if (overId === "trash-drop-zone") {
           <nav className="topbar-switch" aria-label="Main navigation">
             <a className="topbar-active" href="/" aria-current="page">Tier maker</a>
             <a href="/list">Lists</a>
+            <a href="/recap">Recap</a>
           </nav>
         </header>
 
