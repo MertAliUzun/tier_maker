@@ -3119,6 +3119,13 @@ body {
   display: flex;
   height: 280px;
   flex-direction: column;
+  justify-content: flex-end;
+}
+
+.recap-month-col-stack {
+  display: flex;
+  min-height: 8px;
+  flex-direction: column;
   gap: 3px;
 }
 
@@ -3144,23 +3151,15 @@ body {
 }
 
 .recap-month-rect {
-  display: flex;
+  display: block;
   flex: 1 1 auto;
   width: 100%;
   min-width: 0;
-  align-items: flex-start;
-  padding: 5px 5px;
+  padding: 0;
   border: 0;
   border-radius: 6px;
-  color: #0f1115;
-  font: inherit;
-  text-align: left;
   cursor: pointer;
   transition: filter 140ms ease;
-}
-
-.recap-month-rect.is-other {
-  color: #e8ebef;
 }
 
 .recap-month-rect:hover,
@@ -3179,18 +3178,6 @@ body {
 
 .recap-month-rect-wrap.is-open .recap-month-rect {
   filter: brightness(1.08);
-}
-
-.recap-month-rect-label {
-  display: -webkit-box;
-  overflow: hidden;
-  font-size: 9.5px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  line-height: 1.25;
-  overflow-wrap: break-word;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 4;
 }
 
 .recap-month-rect-pop {
@@ -3896,6 +3883,9 @@ body {
 
   .recap-month-col-track {
     height: 200px;
+  }
+
+  .recap-month-col-stack {
     gap: 2px;
   }
 
@@ -3909,12 +3899,7 @@ body {
   }
 
   .recap-month-rect {
-    padding: 0;
     border-radius: 4px;
-  }
-
-  .recap-month-rect-label {
-    display: none;
   }
 
   .recap-month-rect-pop {

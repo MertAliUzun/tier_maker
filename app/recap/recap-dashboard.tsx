@@ -334,13 +334,7 @@ function MonthRect({
         onKeyDown={(event) => {
           if (event.key === 'Escape') setOpen(false)
         }}
-      >
-        {rect.share >= (rect.kind === 'other' ? 8 : 15) ? (
-          <span className="recap-month-rect-label">
-            {rect.kind === 'game' ? rect.name : `Other +${rect.games.length}`}
-          </span>
-        ) : null}
-      </button>
+      />
       <div id={popoverId} role="tooltip" className={`recap-month-rect-pop ${side}`}>
         {rect.kind === 'game' ? (
           <>
@@ -449,6 +443,7 @@ export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboa
     [months],
   )
 
+  const maxMonthMinutes = Math.max(...monthColumns.map((column) => column.minutes), 0)
   const shownGenreCount = Math.min(genreBreakdown.length, 6)
   const topDevelopers = developerBreakdown.slice(0, 6)
   const maxDeveloperMinutes = topDevelopers[0]?.minutes || 1
@@ -867,15 +862,16 @@ export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboa
                 <p className="recap-kicker">Month by month</p>
                 <h2 id="recap-months-title">How the year unfolded.</h2>
                 <p>
-                  Every month is a column, and every block inside it is a game sized by its share of that month&apos;s
-                  playtime. Hover a block for the details, or hover &ldquo;Other&rdquo; for the smaller games.
+                  Every month is a column: taller columns mean more hours, and each block inside is a game sized by its
+                  share of that month&apos;s playtime. Hover a block for the details, or hover &ldquo;Other&rdquo; for
+                  the smaller games.
                 </p>
               </header>
               <div className="recap-card recap-chart-card recap-month-chart-card">
                 <div className="recap-card-head">
                   <div>
                     <h3>Playtime by month added</h3>
-                    <p>Block size shows how much of each month went to a single game</p>
+                    <p>Column height is the month&apos;s total hours; blocks split it by game</p>
                   </div>
                   <span className="recap-card-badge">{gameCountLabel(yearGames.length)}</span>
                 </div>
@@ -884,27 +880,37 @@ export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboa
                   role="group"
                   aria-label={`Stacked column chart of playtime by month: ${monthlyLabel}`}
                 >
-                  {monthColumns.map((column, columnIndex) => (
-                    <div
-                      key={column.monthIndex}
-                      className={`recap-month-col${column.rects.length === 0 ? ' is-empty' : ''}`}
-                    >
-                      <span className="recap-month-col-hours">
-                        {column.minutes > 0 ? `${formatHours(column.minutes)}h` : '—'}
-                      </span>
-                      <div className="recap-month-col-track">
-                        {column.rects.map((rect) => (
-                          <MonthRect
-                            key={rect.id}
-                            rect={rect}
-                            columnIndex={columnIndex}
-                            monthName={column.name}
-                          />
-                        ))}
+                  {monthColumns.map((column, columnIndex) => {
+                    const heightShare = maxMonthMinutes > 0 ? (column.minutes / maxMonthMinutes) * 100 : 0
+                    return (
+                      <div
+                        key={column.monthIndex}
+                        className={`recap-month-col${column.rects.length === 0 ? ' is-empty' : ''}`}
+                      >
+                        <span className="recap-month-col-hours">
+                          {column.minutes > 0 ? `${formatHours(column.minutes)}h` : '—'}
+                        </span>
+                        <div className="recap-month-col-track">
+                          {column.rects.length > 0 ? (
+                            <div
+                              className="recap-month-col-stack"
+                              style={{ height: `${Math.max(heightShare, 3)}%` }}
+                            >
+                              {column.rects.map((rect) => (
+                                <MonthRect
+                                  key={rect.id}
+                                  rect={rect}
+                                  columnIndex={columnIndex}
+                                  monthName={column.name}
+                                />
+                              ))}
+                            </div>
+                          ) : null}
+                        </div>
+                        <span className="recap-month-col-label">{column.label}</span>
                       </div>
-                      <span className="recap-month-col-label">{column.label}</span>
-                    </div>
-                  ))}
+                    )
+                  })}
                 </div>
               </div>
 
