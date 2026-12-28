@@ -245,17 +245,14 @@ export function formatHours(minutes: number) {
   return Number.isInteger(hours) ? hours.toLocaleString('en-US') : hours.toLocaleString('en-US', { maximumFractionDigits: 1 })
 }
 
-export function getTopRatedGames(games: RecapGame[], limit = 8) {
-  const rated = games.filter((game) => game.userRating > 0)
-  const highRated = rated.filter((game) => game.userRating >= 8.5)
-  const pool = highRated.length >= 3 ? highRated : rated
-
-  return [...pool]
+export function getTopRatedGames(games: RecapGame[], limit = 10) {
+  return [...games]
+    .filter((game) => game.userRating > 0)
     .sort((first, second) => second.userRating - first.userRating || second.playtimeMinutes - first.playtimeMinutes)
     .slice(0, limit)
 }
 
-export function getMostPlayedGames(games: RecapGame[], limit = 6) {
+export function getMostPlayedGames(games: RecapGame[], limit = 10) {
   return [...games]
     .filter((game) => game.playtimeMinutes > 0)
     .sort((first, second) => second.playtimeMinutes - first.playtimeMinutes)
@@ -296,15 +293,13 @@ export function getDeveloperBreakdown(games: RecapGame[]) {
   const totals = new Map<string, { name: string; minutes: number; games: Map<string, RecapGame> }>()
 
   for (const game of games) {
-    if (game.developers.length === 0) continue
-    const share = game.playtimeMinutes / game.developers.length
-    for (const developer of game.developers) {
-      const key = developer.toLocaleLowerCase()
-      const entry = totals.get(key) ?? { name: developer, minutes: 0, games: new Map<string, RecapGame>() }
-      entry.minutes += share
-      entry.games.set(game.id, game)
-      totals.set(key, entry)
-    }
+    const primaryDeveloper = game.developers[0]
+    if (!primaryDeveloper) continue
+    const key = primaryDeveloper.toLocaleLowerCase()
+    const entry = totals.get(key) ?? { name: primaryDeveloper, minutes: 0, games: new Map<string, RecapGame>() }
+    entry.minutes += game.playtimeMinutes
+    entry.games.set(game.id, game)
+    totals.set(key, entry)
   }
 
   return [...totals.values()]
