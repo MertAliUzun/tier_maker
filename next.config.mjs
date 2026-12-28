@@ -6,6 +6,9 @@ const nextConfig = {
   images: {
     unoptimized: true,
   },
+  outputFileTracingIncludes: {
+    '/recap': ['./data/games.csv'],
+  },
 }
 
 export default nextConfig
