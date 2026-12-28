@@ -336,6 +336,79 @@ export function getMonthlyBreakdown(games: RecapGame[]) {
   return months
 }
 
+export const MONTH_HIGHLIGHT_MIN_RATING = 7.5
+export const MONTH_HIGHLIGHT_MIN_COUNT = 3
+
+export type MonthSpotlight = {
+  monthIndex: number
+  label: string
+  name: string
+  minutes: number
+  ratedCount: number
+  averageRating: number
+  timeline: RecapGame[]
+  featured: RecapGame[]
+  usingTopFallback: boolean
+  topRated: RecapGame[]
+  longest: RecapGame | null
+  firstBeatenOn: string | null
+  lastBeatenOn: string | null
+}
+
+function compareByBeatenDate(first: RecapGame, second: RecapGame) {
+  return (
+    (first.addedOn ?? '').localeCompare(second.addedOn ?? '') ||
+    second.userRating - first.userRating ||
+    second.playtimeMinutes - first.playtimeMinutes ||
+    first.name.localeCompare(second.name)
+  )
+}
+
+function compareByScore(first: RecapGame, second: RecapGame) {
+  return (
+    second.userRating - first.userRating ||
+    second.playtimeMinutes - first.playtimeMinutes ||
+    (first.addedOn ?? '').localeCompare(second.addedOn ?? '') ||
+    first.name.localeCompare(second.name)
+  )
+}
+
+export function getMonthSpotlights(months: ReturnType<typeof getMonthlyBreakdown>): MonthSpotlight[] {
+  return months.map((month) => {
+    const timeline = [...month.games].sort(compareByBeatenDate)
+    const rated = timeline.filter((game) => game.userRating > 0)
+    const averageRating = rated.length > 0 ? rated.reduce((sum, game) => sum + game.userRating, 0) / rated.length : 0
+    const qualified = timeline.filter((game) => game.userRating >= MONTH_HIGHLIGHT_MIN_RATING)
+    const usingTopFallback = qualified.length < MONTH_HIGHLIGHT_MIN_COUNT
+    const highlightedIds = new Set(
+      (usingTopFallback ? [...timeline].sort(compareByScore).slice(0, MONTH_HIGHLIGHT_MIN_COUNT) : qualified).map(
+        (game) => game.id,
+      ),
+    )
+    const featured = timeline.filter((game) => highlightedIds.has(game.id))
+    const longest =
+      [...timeline].sort(
+        (first, second) => second.playtimeMinutes - first.playtimeMinutes || first.name.localeCompare(second.name),
+      )[0] ?? null
+
+    return {
+      monthIndex: month.monthIndex,
+      label: month.label,
+      name: month.name,
+      minutes: month.minutes,
+      ratedCount: rated.length,
+      averageRating,
+      timeline,
+      featured,
+      usingTopFallback,
+      topRated: [...rated].sort(compareByScore).slice(0, 3),
+      longest,
+      firstBeatenOn: timeline[0]?.addedOn ?? null,
+      lastBeatenOn: timeline[timeline.length - 1]?.addedOn ?? null,
+    }
+  })
+}
+
 export function getPlatformBreakdown(games: RecapGame[]) {
   const totals = new Map<string, number>()
   for (const game of games) {

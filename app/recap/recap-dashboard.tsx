@@ -1,8 +1,17 @@
 'use client'
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import type { ChangeEvent, CSSProperties, ReactNode } from 'react'
-import { AlertCircle, ArrowUpRight, ChevronDown, Layers3, RotateCcw, Upload } from 'lucide-react'
+import type { ChangeEvent, CSSProperties, KeyboardEvent, ReactNode } from 'react'
+import {
+  AlertCircle,
+  ArrowUpRight,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Layers3,
+  RotateCcw,
+  Upload,
+} from 'lucide-react'
 import {
   Bar,
   BarChart,
@@ -21,15 +30,18 @@ import {
   getGenreBreakdown,
   getMonthlyBreakdown,
   getMostPlayedGames,
+  getMonthSpotlights,
   getPlatformBreakdown,
   getRecapSummary,
   getTopRatedGames,
   getYearGames,
+  MONTH_NAMES,
   RECAP_YEAR,
   RecapCsvError,
   parseRecapCsv,
   type DeveloperEntry,
   type GenreSlice,
+  type MonthSpotlight,
   type RecapGame,
 } from '../../lib/recap'
 
@@ -184,50 +196,6 @@ function GenreTooltip({ active, payload }: ChartTooltipProps) {
         <strong>{slice.hours} hours</strong> · {slice.share.toFixed(0)}% of genre hours
       </p>
     </div>
-  )
-}
-
-function MonthOther({ monthName, games }: { monthName: string; games: RecapGame[] }) {
-  const [open, setOpen] = useState(false)
-  const popoverId = useId()
-  const minutes = games.reduce((sum, game) => sum + game.playtimeMinutes, 0)
-
-  return (
-    <li
-      className={`recap-month-other${open ? ' is-open' : ''}`}
-      onMouseEnter={() => setOpen(true)}
-      onMouseLeave={(event) => {
-        if (!event.currentTarget.contains(document.activeElement)) setOpen(false)
-      }}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') setOpen(false)
-      }}
-    >
-      <button
-        type="button"
-        className="recap-month-other-trigger"
-        aria-expanded={open}
-        aria-controls={popoverId}
-        onClick={() => setOpen(true)}
-        onFocus={() => setOpen(true)}
-        onBlur={() => setOpen(false)}
-      >
-        <span className="recap-month-other-label">Other</span>
-        <span className="recap-month-other-count">{gameCountLabel(games.length)}</span>
-        <span className="recap-month-other-hours">{formatHours(minutes)}h</span>
-      </button>
-      <div id={popoverId} role="tooltip" className="recap-month-popover">
-        <p className="recap-month-popover-title">{monthName} · Other</p>
-        <ul>
-          {games.map((game) => (
-            <li key={game.id}>
-              <span>{game.name}</span>
-              <strong>{formatHours(game.playtimeMinutes)}h</strong>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </li>
   )
 }
 
@@ -436,6 +404,213 @@ function MonthStackChart({ columns, ariaLabel }: { columns: MonthColumn[]; ariaL
   )
 }
 
+function formatBeatDate(iso: string | null) {
+  if (!iso) return ''
+  const [, month, day] = iso.split('-')
+  const name = MONTH_NAMES[Number(month) - 1] ?? ''
+  return `${name.slice(0, 3)} ${Number(day)}`
+}
+
+function MonthCarousel({ months }: { months: MonthSpotlight[] }) {
+  const [activeIndex, setActiveIndex] = useState(() => {
+    const firstPlayed = months.findIndex((month) => month.minutes > 0)
+    return firstPlayed >= 0 ? firstPlayed : 0
+  })
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([])
+  const pickerId = useId()
+  const panelId = `${pickerId}-panel`
+  const active = months[Math.min(activeIndex, months.length - 1)]
+
+  if (!active) return null
+
+  const previous = months[activeIndex - 1]
+  const next = months[activeIndex + 1]
+  const dateRange =
+    active.firstBeatenOn && active.lastBeatenOn && active.firstBeatenOn !== active.lastBeatenOn
+      ? `${formatBeatDate(active.firstBeatenOn)} – ${formatBeatDate(active.lastBeatenOn)}`
+      : formatBeatDate(active.firstBeatenOn)
+
+  function selectMonth(index: number, focusTab = false) {
+    const bounded = Math.min(Math.max(index, 0), months.length - 1)
+    setActiveIndex(bounded)
+    if (focusTab) tabRefs.current[bounded]?.focus()
+  }
+
+  function handleTabKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    const lastIndex = months.length - 1
+    if (event.key === 'ArrowRight') {
+      event.preventDefault()
+      selectMonth(index === lastIndex ? 0 : index + 1, true)
+    } else if (event.key === 'ArrowLeft') {
+      event.preventDefault()
+      selectMonth(index === 0 ? lastIndex : index - 1, true)
+    } else if (event.key === 'Home') {
+      event.preventDefault()
+      selectMonth(0, true)
+    } else if (event.key === 'End') {
+      event.preventDefault()
+      selectMonth(lastIndex, true)
+    }
+  }
+
+  return (
+    <section className="recap-month-carousel" aria-roledescription="carousel" aria-label="Month by month highlights">
+      <header className="recap-month-carousel-head">
+        <div>
+          <p className="recap-month-step">
+            Month {active.monthIndex + 1} of {months.length}
+          </p>
+          <h3>{active.name}</h3>
+          <p className="recap-month-range">
+            {active.timeline.length > 0
+              ? `${active.timeline.length === 1 ? '1 game' : `${active.timeline.length} games`} beaten${dateRange ? ` · ${dateRange}` : ''}`
+              : `Nothing beaten in ${active.name} yet`}
+          </p>
+        </div>
+        <div className="recap-month-arrows">
+          <button
+            type="button"
+            className="recap-month-arrow"
+            onClick={() => selectMonth(activeIndex - 1)}
+            disabled={!previous}
+            aria-label={previous ? `Previous month: ${previous.name}` : 'Previous month'}
+          >
+            <ChevronLeft aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="recap-month-arrow"
+            onClick={() => selectMonth(activeIndex + 1)}
+            disabled={!next}
+            aria-label={next ? `Next month: ${next.name}` : 'Next month'}
+          >
+            <ChevronRight aria-hidden="true" />
+          </button>
+        </div>
+      </header>
+
+      <div
+        key={active.monthIndex}
+        id={panelId}
+        className="recap-month-slide"
+        role="tabpanel"
+        aria-labelledby={`${pickerId}-tab-${active.monthIndex}`}
+      >
+        {active.timeline.length === 0 ? (
+          <p className="recap-month-empty-note">
+            No games were added in {active.name}. Pick another month below or use the arrows.
+          </p>
+        ) : (
+          <>
+            <div className="recap-month-list-head">
+              <h4>{active.usingTopFallback ? `Top 3 of ${active.name}` : 'Rated 7.5 or higher'}</h4>
+              <p>
+                {active.usingTopFallback
+                  ? active.timeline.length > 3
+                    ? 'Fewer than three games reached 7.5, so these are the top three scores of the month.'
+                    : 'Every game beaten this month, highest score first.'
+                  : 'All games you scored 7.5 or higher, in the order you beat them.'}
+              </p>
+            </div>
+            <ol className="recap-month-timeline" aria-label={`${active.name} highlights in the order you beat them`}>
+              {active.featured.map((game) => (
+                <li key={game.id} className="recap-month-timeline-row">
+                  <time className="recap-month-timeline-date" dateTime={game.addedOn ?? undefined}>
+                    {formatBeatDate(game.addedOn)}
+                  </time>
+                  <span className="recap-month-timeline-dot" aria-hidden="true" />
+                  <div className="recap-month-timeline-card">
+                    <GameCover game={game} className="recap-month-timeline-cover" />
+                    <div className="recap-month-timeline-info">
+                      <p className="recap-month-timeline-name">{game.name}</p>
+                      <p className="recap-month-timeline-meta">
+                        {[game.developers[0], game.platform, `${formatHours(game.playtimeMinutes)}h`]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </p>
+                    </div>
+                    <span
+                      className="recap-month-timeline-score"
+                      aria-label={game.userRating > 0 ? `Rated ${game.userRating.toFixed(1)} out of 10` : 'Not rated'}
+                    >
+                      {game.userRating > 0 ? game.userRating.toFixed(1) : '—'}
+                    </span>
+                  </div>
+                </li>
+              ))}
+            </ol>
+
+            <div className="recap-month-overview">
+              <p className="recap-kicker">{active.name} at a glance</p>
+              <dl className="recap-month-overview-grid">
+                <div className="recap-month-overview-cell">
+                  <dt>Playtime</dt>
+                  <dd>{formatHours(active.minutes)}h</dd>
+                  <p>{active.timeline.length === 1 ? '1 game beaten' : `${active.timeline.length} games beaten`}</p>
+                </div>
+                <div className="recap-month-overview-cell">
+                  <dt>Average score</dt>
+                  <dd>{active.averageRating > 0 ? active.averageRating.toFixed(1) : '—'}</dd>
+                  <p>{active.ratedCount === 1 ? '1 rated game' : `${active.ratedCount} rated games`}</p>
+                </div>
+                <div className="recap-month-overview-cell">
+                  <dt>Highest rated</dt>
+                  <ul className="recap-month-ranked">
+                    {active.topRated.map((game) => (
+                      <li key={game.id}>
+                        <span>{game.name}</span>
+                        <strong>{game.userRating.toFixed(1)}</strong>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <div className="recap-month-overview-cell">
+                  <dt>Longest played</dt>
+                  {active.longest ? (
+                    <div className="recap-month-longest">
+                      <GameCover game={active.longest} className="recap-month-longest-cover" />
+                      <div>
+                        <p className="recap-month-longest-name">{active.longest.name}</p>
+                        <p className="recap-month-longest-hours">{formatHours(active.longest.playtimeMinutes)}h</p>
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
+              </dl>
+            </div>
+          </>
+        )}
+      </div>
+
+      <div className="recap-month-picker" role="tablist" aria-label="Choose a month">
+        {months.map((month, index) => {
+          const isActive = index === activeIndex
+          return (
+            <button
+              key={month.monthIndex}
+              ref={(node) => {
+                tabRefs.current[index] = node
+              }}
+              type="button"
+              role="tab"
+              id={`${pickerId}-tab-${month.monthIndex}`}
+              aria-selected={isActive}
+              aria-controls={panelId}
+              tabIndex={isActive ? 0 : -1}
+              className={`recap-month-tab${isActive ? ' is-active' : ''}${month.timeline.length === 0 ? ' is-empty' : ''}`}
+              onClick={() => selectMonth(index)}
+              onKeyDown={(event) => handleTabKeyDown(event, index)}
+            >
+              <span className="recap-month-tab-label">{month.label}</span>
+              <span className="recap-month-tab-hours">{month.minutes > 0 ? `${formatHours(month.minutes)}h` : '—'}</span>
+            </button>
+          )
+        })}
+      </div>
+    </section>
+  )
+}
+
 export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboardProps) {
   const [games, setGames] = useState(initialGames)
   const [source, setSource] = useState(DEFAULT_SOURCE)
@@ -450,6 +625,7 @@ export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboa
   const genreBreakdown = useMemo(() => getGenreBreakdown(yearGames), [yearGames])
   const developerBreakdown = useMemo(() => getDeveloperBreakdown(yearGames), [yearGames])
   const months = useMemo(() => getMonthlyBreakdown(yearGames), [yearGames])
+  const monthSpotlights = useMemo(() => getMonthSpotlights(months), [months])
   const platforms = useMemo(() => getPlatformBreakdown(yearGames), [yearGames])
 
   const featureGame = mostPlayed[0]
@@ -934,8 +1110,8 @@ export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboa
                 <h2 id="recap-months-title">How the year unfolded.</h2>
                 <p>
                   Every month is one column, scaled to its total hours, and games stack on top of each other — each
-                  block is sized by its own playtime. Hover a block for the details, or hover &ldquo;Other&rdquo; for
-                  the smaller games.
+                  block is sized by its own playtime, and hovering a block shows the details. Below the chart, flip
+                  through the months one at a time to see what you beat and how the month added up.
                 </p>
               </header>
               <div className="recap-card recap-chart-card recap-month-chart-card">
@@ -952,42 +1128,7 @@ export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboa
                 />
               </div>
 
-              <div className="recap-month-grid">
-                {months.map((month) => {
-                  const visibleGames = month.games.slice(0, 3)
-                  const otherGames = month.games.slice(3)
-
-                  return (
-                    <article
-                      key={month.monthIndex}
-                      className={`recap-month-card${month.games.length === 0 ? ' is-empty' : ''}`}
-                    >
-                      <header className="recap-month-head">
-                        <h3>{month.name}</h3>
-                        <span className="recap-month-hours">
-                          {month.games.length > 0 ? `${formatHours(month.minutes)}h` : '—'}
-                        </span>
-                      </header>
-                      {month.games.length > 0 ? (
-                        <ul className="recap-month-games" aria-label={`${month.name} games and playtime`}>
-                          {visibleGames.map((game) => (
-                            <li key={game.id} className="recap-month-game-row">
-                              <GameCover game={game} className="recap-month-game-cover" />
-                              <span className="recap-month-game-name" title={game.name}>
-                                {game.name}
-                              </span>
-                              <span className="recap-month-game-hours">{formatHours(game.playtimeMinutes)}h</span>
-                            </li>
-                          ))}
-                          {otherGames.length > 0 ? <MonthOther monthName={month.name} games={otherGames} /> : null}
-                        </ul>
-                      ) : (
-                        <p className="recap-month-empty">No games added this month.</p>
-                      )}
-                    </article>
-                  )
-                })}
-              </div>
+              <MonthCarousel months={monthSpotlights} />
             </section>
 
             <footer className="recap-footer">
