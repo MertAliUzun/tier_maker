@@ -2897,11 +2897,17 @@ body {
 }
 
 .recap-dev-card {
+  position: relative;
   min-width: 0;
   padding: 18px;
   border: 1px solid var(--ui-line);
   border-radius: 15px;
   background: var(--ui-panel);
+  transition: border-color 160ms ease, background 160ms ease;
+}
+
+.recap-dev-card.is-open {
+  border-color: rgba(215, 243, 95, 0.35);
 }
 
 .recap-dev-top {
@@ -2938,7 +2944,7 @@ body {
 
 .recap-dev-track {
   height: 6px;
-  margin: 12px 0 14px;
+  margin: 12px 0 8px;
   overflow: hidden;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.07);
@@ -2953,16 +2959,93 @@ body {
   animation: recapGrow 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
-.recap-dev-games {
+.recap-dev-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 4px 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--ui-muted);
+  font: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  transition: color 140ms ease;
+}
+
+.recap-dev-hint svg {
+  width: 13px;
+  height: 13px;
+  transition: transform 160ms ease;
+}
+
+.recap-dev-card.is-open .recap-dev-hint,
+.recap-dev-hint:hover {
+  color: var(--recap-lime);
+}
+
+.recap-dev-card.is-open .recap-dev-hint svg {
+  transform: rotate(180deg);
+}
+
+.recap-dev-hint:focus-visible {
+  outline: 2px solid var(--recap-lime);
+  outline-offset: 3px;
+}
+
+.recap-dev-popover {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  z-index: 30;
+  padding-top: 8px;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(4px);
+  transition: opacity 140ms ease, transform 160ms ease, visibility 140ms ease;
+}
+
+.recap-dev-card.is-open .recap-dev-popover {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+
+.recap-dev-popover-inner {
+  padding: 12px;
+  border: 1px solid rgba(215, 243, 95, 0.28);
+  border-radius: 13px;
+  background: #1c1f26;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.48);
+}
+
+.recap-dev-popover-title {
+  margin: 0 0 9px;
+  color: var(--ui-muted);
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+
+.recap-dev-popover ul {
   display: flex;
+  max-height: 220px;
   flex-direction: column;
   gap: 8px;
   margin: 0;
   padding: 0;
+  overflow-y: auto;
   list-style: none;
 }
 
-.recap-dev-games li {
+.recap-dev-popover li {
   display: grid;
   grid-template-columns: 26px minmax(0, 1fr) auto;
   align-items: center;
@@ -2989,8 +3072,9 @@ body {
 }
 
 .recap-dev-game-hours {
-  color: var(--ui-muted);
+  color: var(--recap-lime);
   font-size: 10px;
+  font-weight: 700;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
@@ -3000,10 +3084,201 @@ body {
   min-height: 0;
 }
 
-.recap-month-chart {
-  width: 100%;
+.recap-month-columns {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.recap-month-col {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.recap-month-col-hours {
+  overflow: hidden;
+  color: var(--ui-muted);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.recap-month-col:not(.is-empty) .recap-month-col-hours {
+  color: var(--ui-text);
+}
+
+.recap-month-col-track {
+  display: flex;
   height: 280px;
-  margin-top: 8px;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.recap-month-col.is-empty .recap-month-col-track {
+  border: 1px dashed var(--ui-line);
+  border-radius: 7px;
+}
+
+.recap-month-col-label {
+  color: var(--ui-muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  line-height: 1.2;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.recap-month-rect-wrap {
+  display: flex;
+  min-height: 8px;
+  flex-basis: 0;
+}
+
+.recap-month-rect {
+  display: flex;
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  align-items: flex-start;
+  padding: 5px 5px;
+  border: 0;
+  border-radius: 6px;
+  color: #0f1115;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: filter 140ms ease;
+}
+
+.recap-month-rect.is-other {
+  color: #e8ebef;
+}
+
+.recap-month-rect:hover,
+.recap-month-rect.is-open {
+  filter: brightness(1.08);
+}
+
+.recap-month-rect:focus-visible {
+  outline: 2px solid var(--ui-text);
+  outline-offset: 2px;
+}
+
+.recap-month-rect-wrap.is-open {
+  z-index: 40;
+}
+
+.recap-month-rect-wrap.is-open .recap-month-rect {
+  filter: brightness(1.08);
+}
+
+.recap-month-rect-label {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  overflow-wrap: break-word;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+
+.recap-month-rect-pop {
+  position: absolute;
+  top: 50%;
+  z-index: 40;
+  width: 210px;
+  padding: 10px 12px;
+  border: 1px solid var(--ui-line);
+  border-radius: 11px;
+  background: #1c1f26;
+  color: var(--ui-text);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-50%) scale(0.98);
+  transition: opacity 140ms ease, transform 140ms ease, visibility 140ms ease;
+}
+
+.recap-month-rect-pop.is-right {
+  left: calc(100% + 10px);
+  transform-origin: left center;
+}
+
+.recap-month-rect-pop.is-left {
+  right: calc(100% + 10px);
+  transform-origin: right center;
+}
+
+.recap-month-rect-wrap.is-open .recap-month-rect-pop {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(-50%) scale(1);
+}
+
+.recap-month-rect-pop-title {
+  margin: 0;
+  color: var(--ui-text);
+  font-size: 11px;
+  font-weight: 750;
+  line-height: 1.3;
+}
+
+.recap-month-rect-pop-line {
+  margin: 4px 0 0;
+  color: var(--ui-muted);
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.recap-month-rect-pop-line strong {
+  color: var(--recap-lime);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.recap-month-rect-pop-list {
+  display: flex;
+  max-height: 170px;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 8px 0 0;
+  overflow-y: auto;
+  border-top: 1px dashed rgba(255, 255, 255, 0.1);
+  list-style: none;
+}
+
+.recap-month-rect-pop-list li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--ui-muted);
+  font-size: 10px;
+  line-height: 1.35;
+}
+
+.recap-month-rect-pop-list li span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.recap-month-rect-pop-list li strong {
+  flex: 0 0 auto;
+  color: var(--recap-lime);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .recap-month-grid {
@@ -3610,6 +3885,50 @@ body {
     font-size: 17px;
   }
 
+  .recap-month-columns {
+    gap: 5px;
+    margin-top: 10px;
+  }
+
+  .recap-month-col {
+    gap: 6px;
+  }
+
+  .recap-month-col-track {
+    height: 200px;
+    gap: 2px;
+  }
+
+  .recap-month-col-hours {
+    font-size: 8px;
+  }
+
+  .recap-month-col-label {
+    font-size: 9px;
+    letter-spacing: 0;
+  }
+
+  .recap-month-rect {
+    padding: 0;
+    border-radius: 4px;
+  }
+
+  .recap-month-rect-label {
+    display: none;
+  }
+
+  .recap-month-rect-pop {
+    width: 180px;
+  }
+
+  .recap-month-rect-pop.is-right {
+    left: 0;
+  }
+
+  .recap-month-rect-pop.is-left {
+    right: 0;
+  }
+
   .recap-hero-actions {
     align-items: flex-start;
     flex-direction: column;
@@ -3618,6 +3937,12 @@ body {
   .recap-empty {
     margin: 30px auto;
     padding: 22px;
+  }
+}
+
+@media (max-width: 480px) {
+  .recap-month-col-hours {
+    display: none;
   }
 }
 

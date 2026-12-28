@@ -2,13 +2,10 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { ChangeEvent, CSSProperties, ReactNode } from 'react'
-import { AlertCircle, ArrowUpRight, Layers3, RotateCcw, Upload } from 'lucide-react'
+import { AlertCircle, ArrowUpRight, ChevronDown, Layers3, RotateCcw, Upload } from 'lucide-react'
 import {
-  Area,
-  AreaChart,
   Bar,
   BarChart,
-  CartesianGrid,
   Cell,
   LabelList,
   Pie,
@@ -28,10 +25,10 @@ import {
   getRecapSummary,
   getTopRatedGames,
   getYearGames,
-  MONTH_NAMES,
   RECAP_YEAR,
   RecapCsvError,
   parseRecapCsv,
+  type DeveloperEntry,
   type GenreSlice,
   type RecapGame,
 } from '../../lib/recap'
@@ -47,13 +44,26 @@ type RecapDashboardProps = {
 
 type GenreChartSlice = GenreSlice & { color: string; share: number; hours: string }
 
-type MonthlyPoint = {
-  month: string
-  monthIndex: number
-  hours: number
-  gamesCount: number
-  games: { id: string; name: string; hours: string }[]
+type MonthRect = {
+  id: string
+  kind: 'game' | 'other'
+  name: string
+  color: string
+  minutes: number
+  share: number
+  games: { id: string; name: string; minutes: number }[]
 }
+
+type MonthColumn = {
+  monthIndex: number
+  label: string
+  name: string
+  minutes: number
+  rects: MonthRect[]
+}
+
+const MONTH_RECT_COLORS = ['#d7f35f', '#78a9f2', '#a9c4f4']
+const MONTH_OTHER_COLOR = '#4d5563'
 
 type TooltipPayloadItem = { payload?: unknown }
 type ChartTooltipProps = { active?: boolean; payload?: TooltipPayloadItem[] }
@@ -177,32 +187,6 @@ function GenreTooltip({ active, payload }: ChartTooltipProps) {
   )
 }
 
-function MonthTooltip({ active, payload }: ChartTooltipProps) {
-  if (!active || !payload?.length) return null
-  const point = payload[0].payload as MonthlyPoint | undefined
-  if (!point) return null
-
-  return (
-    <div className="recap-tooltip">
-      <p className="recap-tooltip-title">{MONTH_NAMES[point.monthIndex]}</p>
-      <p className="recap-tooltip-line">
-        <strong>{point.hours.toLocaleString('en-US', { maximumFractionDigits: 1 })} hours</strong> · {point.gamesCount}{' '}
-        {point.gamesCount === 1 ? 'game' : 'games'} added
-      </p>
-      {point.games.length > 0 ? (
-        <ul className="recap-tooltip-games">
-          {point.games.map((game) => (
-            <li key={game.id}>
-              <span>{game.name}</span>
-              <strong>{game.hours}h</strong>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-    </div>
-  )
-}
-
 function MonthOther({ monthName, games }: { monthName: string; games: RecapGame[] }) {
   const [open, setOpen] = useState(false)
   const popoverId = useId()
@@ -247,6 +231,145 @@ function MonthOther({ monthName, games }: { monthName: string; games: RecapGame[
   )
 }
 
+function DeveloperCard({
+  developer,
+  maxMinutes,
+  index,
+}: {
+  developer: DeveloperEntry
+  maxMinutes: number
+  index: number
+}) {
+  const [open, setOpen] = useState(false)
+  const popoverId = useId()
+  const barWidth = Math.max(6, Math.round((developer.minutes / maxMinutes) * 100))
+  const gameCount = developer.games.length
+
+  return (
+    <article
+      className={`recap-dev-card${open ? ' is-open' : ''}`}
+      onMouseEnter={() => setOpen(true)}
+      onMouseLeave={() => setOpen(false)}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') setOpen(false)
+      }}
+    >
+      <div className="recap-dev-top">
+        <div>
+          <h3>{developer.name}</h3>
+          <p>
+            {gameCount} {gameCount === 1 ? 'game' : 'games'} played
+          </p>
+        </div>
+        <span className="recap-dev-hours">{formatHours(developer.minutes)} hrs</span>
+      </div>
+      <div className="recap-dev-track" aria-hidden="true">
+        <span className="recap-dev-fill" style={{ width: `${barWidth}%`, animationDelay: `${index * 55}ms` }} />
+      </div>
+      <button
+        type="button"
+        className="recap-dev-hint"
+        aria-expanded={open}
+        aria-controls={popoverId}
+        aria-label={`Games played from ${developer.name}`}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
+        onClick={() => setOpen(true)}
+      >
+        <span>{gameCount === 1 ? 'View game' : `View ${gameCount} games`}</span>
+        <ChevronDown aria-hidden="true" />
+      </button>
+      <div id={popoverId} role="tooltip" className="recap-dev-popover">
+        <div className="recap-dev-popover-inner">
+          <p className="recap-dev-popover-title">Played from {developer.name}</p>
+          <ul>
+            {developer.games.map((game) => (
+              <li key={game.id}>
+                <GameCover game={game} className="recap-dev-cover" />
+                <span className="recap-dev-game-name">{game.name}</span>
+                <span className="recap-dev-game-hours">{formatHours(game.playtimeMinutes)}h</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </article>
+  )
+}
+
+function MonthRect({
+  rect,
+  columnIndex,
+  monthName,
+}: {
+  rect: MonthRect
+  columnIndex: number
+  monthName: string
+}) {
+  const [open, setOpen] = useState(false)
+  const popoverId = useId()
+  const hours = formatHours(rect.minutes)
+  const side = columnIndex < 6 ? 'is-right' : 'is-left'
+  const ariaLabel =
+    rect.kind === 'game'
+      ? `${rect.name}, ${hours} hours in ${monthName}`
+      : `Other in ${monthName}: ${rect.games.length} ${rect.games.length === 1 ? 'game' : 'games'}, ${hours} hours`
+
+  return (
+    <div
+      className={`recap-month-rect-wrap${open ? ' is-open' : ''}`}
+      style={{ flexGrow: Math.max(rect.minutes, 0.01) }}
+      onMouseEnter={() => setOpen(true)}
+      onMouseLeave={() => setOpen(false)}
+    >
+      <button
+        type="button"
+        className={`recap-month-rect is-${rect.kind}`}
+        style={{ backgroundColor: rect.color }}
+        aria-label={ariaLabel}
+        aria-describedby={popoverId}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
+        onClick={() => setOpen(true)}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') setOpen(false)
+        }}
+      >
+        {rect.share >= (rect.kind === 'other' ? 8 : 15) ? (
+          <span className="recap-month-rect-label">
+            {rect.kind === 'game' ? rect.name : `Other +${rect.games.length}`}
+          </span>
+        ) : null}
+      </button>
+      <div id={popoverId} role="tooltip" className={`recap-month-rect-pop ${side}`}>
+        {rect.kind === 'game' ? (
+          <>
+            <p className="recap-month-rect-pop-title">{rect.name}</p>
+            <p className="recap-month-rect-pop-line">
+              <strong>{hours} hours</strong> · {rect.share.toFixed(0)}% of {monthName}
+            </p>
+          </>
+        ) : (
+          <>
+            <p className="recap-month-rect-pop-title">{monthName} · Other</p>
+            <p className="recap-month-rect-pop-line">
+              <strong>{hours} hours</strong> · {rect.games.length} {rect.games.length === 1 ? 'game' : 'games'}
+            </p>
+            <ul className="recap-month-rect-pop-list">
+              {rect.games.map((game) => (
+                <li key={game.id}>
+                  <span>{game.name}</span>
+                  <strong>{formatHours(game.minutes)}h</strong>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
+    </div>
+  )
+}
+
 export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboardProps) {
   const [games, setGames] = useState(initialGames)
   const [source, setSource] = useState(DEFAULT_SOURCE)
@@ -287,19 +410,42 @@ export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboa
     }))
   }, [genreBreakdown])
 
-  const monthlyData = useMemo<MonthlyPoint[]>(
+  const monthColumns = useMemo<MonthColumn[]>(
     () =>
-      months.map((month) => ({
-        month: month.label,
-        monthIndex: month.monthIndex,
-        hours: Number((month.minutes / 60).toFixed(1)),
-        gamesCount: month.games.length,
-        games: month.games.map((game) => ({
+      months.map((month) => {
+        const total = month.minutes
+        const played = month.games.filter((game) => game.playtimeMinutes > 0)
+        const topGames = played.slice(0, 3)
+        const restGames = month.games.filter((game) => !topGames.includes(game))
+        const rects: MonthRect[] = topGames.map((game, index) => ({
           id: game.id,
+          kind: 'game',
           name: game.name,
-          hours: formatHours(game.playtimeMinutes),
-        })),
-      })),
+          color: MONTH_RECT_COLORS[index % MONTH_RECT_COLORS.length],
+          minutes: game.playtimeMinutes,
+          share: total > 0 ? (game.playtimeMinutes / total) * 100 : 0,
+          games: [],
+        }))
+        const restMinutes = restGames.reduce((sum, game) => sum + game.playtimeMinutes, 0)
+        if (restGames.length > 0 && restMinutes > 0) {
+          rects.push({
+            id: `other-${month.monthIndex}`,
+            kind: 'other',
+            name: 'Other',
+            color: MONTH_OTHER_COLOR,
+            minutes: restMinutes,
+            share: total > 0 ? (restMinutes / total) * 100 : 0,
+            games: restGames.map((game) => ({ id: game.id, name: game.name, minutes: game.playtimeMinutes })),
+          })
+        }
+        return {
+          monthIndex: month.monthIndex,
+          label: month.label,
+          name: month.name,
+          minutes: total,
+          rects,
+        }
+      }),
     [months],
   )
 
@@ -347,11 +493,17 @@ export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboa
       ? mostPlayed.map((game) => `${game.name}, ${formatHours(game.playtimeMinutes)} hours`).join('; ')
       : 'No playtime data'
   const genreLabel = genreData.map((slice) => `${slice.name}, ${slice.hours} hours`).join('; ')
-  const monthlyLabel = monthlyData
-    .filter((point) => point.gamesCount > 0)
+  const monthlyLabel = monthColumns
+    .filter((column) => column.rects.length > 0)
     .map(
-      (point) =>
-        `${point.month}: ${point.hours} hours — ${point.games.map((game) => `${game.name} ${game.hours} hours`).join(', ')}`,
+      (column) =>
+        `${column.name}: ${formatHours(column.minutes)} hours — ${column.rects
+          .map((rect) =>
+            rect.kind === 'game'
+              ? `${rect.name} ${formatHours(rect.minutes)} hours`
+              : `other ${rect.games.map((game) => `${game.name} ${formatHours(game.minutes)} hours`).join(', ')}`,
+          )
+          .join(', ')}`,
     )
     .join('; ')
 
@@ -694,41 +846,19 @@ export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboa
                 <p className="recap-kicker">Studio loyalty</p>
                 <h2 id="recap-studios-title">The developers behind your year.</h2>
                 <p>
-                  Each game counts once, toward its first-listed studio. Bars are scaled to your most-played studio.
+                  Each game counts once, toward its first-listed studio. Bars are scaled to your most-played studio —
+                  hover a studio to see which games made up its hours.
                 </p>
               </header>
               <div className="recap-dev-grid">
-                {topDevelopers.map((developer, index) => {
-                  const barWidth = Math.max(6, Math.round((developer.minutes / maxDeveloperMinutes) * 100))
-                  return (
-                    <article key={developer.name} className="recap-dev-card">
-                      <div className="recap-dev-top">
-                        <div>
-                          <h3>{developer.name}</h3>
-                          <p>
-                            {developer.games.length} {developer.games.length === 1 ? 'game' : 'games'} played
-                          </p>
-                        </div>
-                        <span className="recap-dev-hours">{formatHours(developer.minutes)} hrs</span>
-                      </div>
-                      <div className="recap-dev-track" aria-hidden="true">
-                        <span
-                          className="recap-dev-fill"
-                          style={{ width: `${barWidth}%`, animationDelay: `${index * 55}ms` }}
-                        />
-                      </div>
-                      <ul className="recap-dev-games" aria-label={`Games played from ${developer.name}`}>
-                        {developer.games.map((game) => (
-                          <li key={game.id}>
-                            <GameCover game={game} className="recap-dev-cover" />
-                            <span className="recap-dev-game-name">{game.name}</span>
-                            <span className="recap-dev-game-hours">{formatHours(game.playtimeMinutes)}h</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </article>
-                  )
-                })}
+                {topDevelopers.map((developer, index) => (
+                  <DeveloperCard
+                    key={developer.name}
+                    developer={developer}
+                    maxMinutes={maxDeveloperMinutes}
+                    index={index}
+                  />
+                ))}
               </div>
             </section>
 
@@ -737,63 +867,44 @@ export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboa
                 <p className="recap-kicker">Month by month</p>
                 <h2 id="recap-months-title">How the year unfolded.</h2>
                 <p>
-                  Hours and games grouped by the month you added them. Hover the chart, or scan the month cards to see
-                  exactly what you played.
+                  Every month is a column, and every block inside it is a game sized by its share of that month&apos;s
+                  playtime. Hover a block for the details, or hover &ldquo;Other&rdquo; for the smaller games.
                 </p>
               </header>
               <div className="recap-card recap-chart-card recap-month-chart-card">
                 <div className="recap-card-head">
                   <div>
-                    <h3>Hours by month added</h3>
-                    <p>Playtime of games that entered your library each month</p>
+                    <h3>Playtime by month added</h3>
+                    <p>Block size shows how much of each month went to a single game</p>
                   </div>
                   <span className="recap-card-badge">{gameCountLabel(yearGames.length)}</span>
                 </div>
                 <div
-                  className="recap-month-chart"
-                  role="img"
-                  aria-label={`Area chart of hours by month: ${monthlyLabel}`}
+                  className="recap-month-columns"
+                  role="group"
+                  aria-label={`Stacked column chart of playtime by month: ${monthlyLabel}`}
                 >
-                  <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={monthlyData} margin={{ top: 10, right: 10, left: -14, bottom: 0 }}>
-                      <defs>
-                        <linearGradient id="recapHoursFill" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stopColor="#d7f35f" stopOpacity={0.4} />
-                          <stop offset="100%" stopColor="#d7f35f" stopOpacity={0.02} />
-                        </linearGradient>
-                      </defs>
-                      <CartesianGrid vertical={false} stroke="rgba(255, 255, 255, 0.07)" />
-                      <XAxis
-                        dataKey="month"
-                        tickLine={false}
-                        axisLine={false}
-                        interval={0}
-                        tickMargin={10}
-                        tick={{ fill: '#969ca7', fontSize: 11 }}
-                      />
-                      <YAxis
-                        tickLine={false}
-                        axisLine={false}
-                        width={46}
-                        tick={{ fill: '#969ca7', fontSize: 11 }}
-                        tickFormatter={(value: number) => `${value}h`}
-                      />
-                      <Tooltip
-                        content={<MonthTooltip />}
-                        cursor={{ stroke: 'rgba(215, 243, 95, 0.4)', strokeWidth: 1 }}
-                      />
-                      <Area
-                        type="monotone"
-                        dataKey="hours"
-                        stroke="#d7f35f"
-                        strokeWidth={2.5}
-                        fill="url(#recapHoursFill)"
-                        dot={{ r: 3, fill: '#d7f35f', strokeWidth: 0 }}
-                        activeDot={{ r: 5, fill: '#d7f35f', stroke: '#0f1115', strokeWidth: 2 }}
-                        isAnimationActive={false}
-                      />
-                    </AreaChart>
-                  </ResponsiveContainer>
+                  {monthColumns.map((column, columnIndex) => (
+                    <div
+                      key={column.monthIndex}
+                      className={`recap-month-col${column.rects.length === 0 ? ' is-empty' : ''}`}
+                    >
+                      <span className="recap-month-col-hours">
+                        {column.minutes > 0 ? `${formatHours(column.minutes)}h` : '—'}
+                      </span>
+                      <div className="recap-month-col-track">
+                        {column.rects.map((rect) => (
+                          <MonthRect
+                            key={rect.id}
+                            rect={rect}
+                            columnIndex={columnIndex}
+                            monthName={column.name}
+                          />
+                        ))}
+                      </div>
+                      <span className="recap-month-col-label">{column.label}</span>
+                    </div>
+                  ))}
                 </div>
               </div>
 
