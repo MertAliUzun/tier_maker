@@ -209,14 +209,28 @@ function DeveloperCard({
   index: number
 }) {
   const [open, setOpen] = useState(false)
+  const [openUp, setOpenUp] = useState(false)
+  const cardRef = useRef<HTMLElement>(null)
   const popoverId = useId()
   const gameCount = developer.games.length
   const barWidth = Math.max(8, Math.round((gameCount / maxGames) * 100))
 
+  function revealGames() {
+    const rect = cardRef.current?.getBoundingClientRect()
+    if (rect && typeof window !== 'undefined') {
+      const popoverHeight = Math.min(gameCount * 44 + 46, 220) + 22
+      const spaceBelow = window.innerHeight - rect.bottom
+      const spaceAbove = rect.top
+      setOpenUp(spaceBelow < popoverHeight && spaceAbove > spaceBelow)
+    }
+    setOpen(true)
+  }
+
   return (
     <article
-      className={`recap-dev-card${open ? ' is-open' : ''}`}
-      onMouseEnter={() => setOpen(true)}
+      ref={cardRef}
+      className={`recap-dev-card${open ? ' is-open' : ''}${openUp ? ' is-up' : ''}`}
+      onMouseEnter={revealGames}
       onMouseLeave={() => setOpen(false)}
       onKeyDown={(event) => {
         if (event.key === 'Escape') setOpen(false)
@@ -241,9 +255,9 @@ function DeveloperCard({
         aria-expanded={open}
         aria-controls={popoverId}
         aria-label={`Games played from ${developer.name}`}
-        onFocus={() => setOpen(true)}
+        onFocus={revealGames}
         onBlur={() => setOpen(false)}
-        onClick={() => setOpen(true)}
+        onClick={revealGames}
       >
         <span>{gameCount === 1 ? 'View game' : `View ${gameCount} games`}</span>
         <ChevronDown aria-hidden="true" />

@@ -2942,6 +2942,7 @@ body {
 }
 
 .recap-dev-card.is-open {
+  z-index: 40;
   border-color: rgba(215, 243, 95, 0.35);
 }
 
@@ -3061,12 +3062,20 @@ body {
   top: 100%;
   right: 0;
   left: 0;
-  z-index: 30;
+  z-index: 40;
   padding-top: 8px;
   opacity: 0;
   visibility: hidden;
   transform: translateY(4px);
   transition: opacity 140ms ease, transform 160ms ease, visibility 140ms ease;
+}
+
+.recap-dev-card.is-up .recap-dev-popover {
+  top: auto;
+  bottom: 100%;
+  padding-top: 0;
+  padding-bottom: 8px;
+  transform: translateY(-4px);
 }
 
 .recap-dev-card.is-open .recap-dev-popover {
