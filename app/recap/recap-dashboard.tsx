@@ -1131,16 +1131,7 @@ export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboa
               <MonthCarousel months={monthSpotlights} />
             </section>
 
-            <footer className="recap-footer">
-              <span>
-                Built from {source} · only games added in {RECAP_YEAR} count toward this recap.
-                {topPlatform ? ` Most hours on ${topPlatform.name}.` : ''}
-              </span>
-              <a href="/list">
-                Turn it into an awards list
-                <ArrowUpRight aria-hidden="true" />
-              </a>
-            </footer>
+            
           </>
         )}
       </div>
