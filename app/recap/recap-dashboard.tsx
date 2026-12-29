@@ -63,6 +63,7 @@ type MonthRect = {
   color: string
   minutes: number
   share: number
+  cover?: RecapGame
   games: { id: string; name: string; minutes: number }[]
 }
 
@@ -74,8 +75,8 @@ type MonthColumn = {
   rects: MonthRect[]
 }
 
-const MONTH_RECT_COLORS = ['#d7f35f', '#78a9f2', '#a9c4f4']
-const MONTH_OTHER_COLOR = '#4d5563'
+const MONTH_RECT_COLORS = ['#4f80d4', '#7ea6ea', '#2f4a74']
+const MONTH_OTHER_COLOR = '#3a414d'
 
 type TooltipPayloadItem = { payload?: unknown }
 type ChartTooltipProps = { active?: boolean; payload?: TooltipPayloadItem[] }
@@ -276,6 +277,94 @@ type StackHover = {
   below: boolean
 }
 
+function MonthStackTile({
+  column,
+  rect,
+  open,
+  tooltipId,
+  onShowTip,
+  onHideTip,
+}: {
+  column: MonthColumn
+  rect: MonthRect
+  open: boolean
+  tooltipId: string
+  onShowTip: (target: HTMLElement) => void
+  onHideTip: () => void
+}) {
+  const tileRef = useRef<HTMLButtonElement>(null)
+  const [portrait, setPortrait] = useState<{ width: number; height: number } | null>(null)
+  const coverUrl = rect.cover?.imageUrl
+
+  useEffect(() => {
+    const tile = tileRef.current
+    if (!tile || !coverUrl) {
+      setPortrait(null)
+      return
+    }
+
+    function measure() {
+      if (!tileRef.current) return
+      const { width, height } = tileRef.current.getBoundingClientRect()
+      const portraitWidth = Math.min(width * 0.52, 46)
+      const portraitHeight = portraitWidth * 1.5
+      const margin = Math.max(3, portraitWidth * 0.12)
+      const fits = portraitWidth >= 10 && height >= portraitHeight + margin * 2
+      const next = fits ? { width: portraitWidth, height: portraitHeight } : null
+      setPortrait((current) => {
+        if (next === null) return current === null ? current : null
+        if (current && Math.abs(current.width - next.width) < 0.5 && Math.abs(current.height - next.height) < 0.5) {
+          return current
+        }
+        return next
+      })
+    }
+
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(tile)
+    return () => observer.disconnect()
+  }, [coverUrl])
+
+  const hours = formatHours(rect.minutes)
+  const tileLabel =
+    rect.kind === 'game'
+      ? `${rect.name}, ${hours} hours in ${column.name}`
+      : `Other in ${column.name}: ${gameCountLabel(rect.games.length)}, ${hours} hours`
+
+  return (
+    <div className="recap-stack-segment" style={{ flexGrow: Math.max(rect.minutes, 0.01) }}>
+      <button
+        ref={tileRef}
+        type="button"
+        className={`recap-stack-tile is-${rect.kind}${open ? ' is-open' : ''}`}
+        style={{ backgroundColor: rect.color }}
+        aria-label={tileLabel}
+        aria-describedby={open ? tooltipId : undefined}
+        onMouseEnter={(event) => onShowTip(event.currentTarget)}
+        onFocus={(event) => onShowTip(event.currentTarget)}
+        onBlur={onHideTip}
+        onClick={(event) => {
+          event.stopPropagation()
+          onShowTip(event.currentTarget)
+        }}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') onHideTip()
+        }}
+      >
+        {portrait && rect.cover ? (
+          <span
+            className="recap-stack-portrait"
+            style={{ width: `${portrait.width}px`, height: `${portrait.height}px` }}
+          >
+            <GameCover game={rect.cover} className="recap-stack-portrait-img" />
+          </span>
+        ) : null}
+      </button>
+    </div>
+  )
+}
+
 function MonthStackChart({ columns, ariaLabel }: { columns: MonthColumn[]; ariaLabel: string }) {
   const containerRef = useRef<HTMLDivElement>(null)
   const tooltipId = useId()
@@ -327,37 +416,16 @@ function MonthStackChart({ columns, ariaLabel }: { columns: MonthColumn[]; ariaL
                 <div className="recap-stack-bars" style={{ height: `${Math.max(heightShare, 2)}%` }}>
                   {column.rects.map((rect) => {
                     const key = `${column.monthIndex}-${rect.id}`
-                    const isOpen = hovered?.key === key
-                    const hours = formatHours(rect.minutes)
-                    const tileLabel =
-                      rect.kind === 'game'
-                        ? `${rect.name}, ${hours} hours in ${column.name}`
-                        : `Other in ${column.name}: ${gameCountLabel(rect.games.length)}, ${hours} hours`
-
                     return (
-                      <div
+                      <MonthStackTile
                         key={rect.id}
-                        className="recap-stack-segment"
-                        style={{ flexGrow: Math.max(rect.minutes, 0.01) }}
-                      >
-                        <button
-                          type="button"
-                          className={`recap-stack-tile is-${rect.kind}${isOpen ? ' is-open' : ''}`}
-                          style={{ backgroundColor: rect.color }}
-                          aria-label={tileLabel}
-                          aria-describedby={isOpen ? tooltipId : undefined}
-                          onMouseEnter={(event) => showTip(column, rect, event.currentTarget)}
-                          onFocus={(event) => showTip(column, rect, event.currentTarget)}
-                          onBlur={() => setHovered(null)}
-                          onClick={(event) => {
-                            event.stopPropagation()
-                            showTip(column, rect, event.currentTarget)
-                          }}
-                          onKeyDown={(event) => {
-                            if (event.key === 'Escape') setHovered(null)
-                          }}
-                        />
-                      </div>
+                        column={column}
+                        rect={rect}
+                        open={hovered?.key === key}
+                        tooltipId={tooltipId}
+                        onShowTip={(target) => showTip(column, rect, target)}
+                        onHideTip={() => setHovered(null)}
+                      />
                     )
                   })}
                 </div>
@@ -757,6 +825,7 @@ export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboa
           color: MONTH_RECT_COLORS[index % MONTH_RECT_COLORS.length],
           minutes: game.playtimeMinutes,
           share: total > 0 ? (game.playtimeMinutes / total) * 100 : 0,
+          cover: game,
           games: [],
         }))
         const restMinutes = restGames.reduce((sum, game) => sum + game.playtimeMinutes, 0)
@@ -1208,7 +1277,7 @@ export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboa
               <div className="recap-card recap-chart-card recap-month-chart-card">
                 <div className="recap-card-head">
                   <div>
-                    <h3>Playtime by month added</h3>
+                    <h3>Playtime by month</h3>
                     <p>Column height is total hours; each stacked block is a game&apos;s playtime</p>
                   </div>
                   <span className="recap-card-badge">{gameCountLabel(yearGames.length)}</span>

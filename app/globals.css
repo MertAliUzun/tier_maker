@@ -3141,13 +3141,40 @@ body {
 }
 
 .recap-stack-tile {
+  position: relative;
+  display: block;
   flex: 1 1 auto;
   width: 100%;
+  min-height: 0;
   padding: 0;
+  overflow: hidden;
   border: 0;
   border-radius: 5px;
   cursor: pointer;
   transition: filter 140ms ease;
+}
+
+.recap-stack-portrait {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: block;
+  overflow: hidden;
+  border-radius: 3px;
+  background: #171b22;
+  box-shadow: 0 2px 7px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+
+.recap-stack-portrait-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  font-size: 10px;
+  line-height: 1;
+  color: var(--ui-text);
 }
 
 .recap-stack-tile:hover,
@@ -4324,6 +4351,11 @@ body {
 
   .recap-stack-tile {
     border-radius: 4px;
+  }
+
+  .recap-stack-portrait {
+    border-radius: 2px;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
   }
 
   .recap-hero-actions {
