@@ -310,7 +310,10 @@ export function getDeveloperBreakdown(games: RecapGame[]) {
         (first, second) => second.playtimeMinutes - first.playtimeMinutes || second.userRating - first.userRating,
       ),
     }))
-    .sort((first, second) => second.minutes - first.minutes)
+    .sort(
+      (first, second) =>
+        second.games.length - first.games.length || second.minutes - first.minutes || first.name.localeCompare(second.name),
+    )
 }
 
 export function getMonthlyBreakdown(games: RecapGame[]) {

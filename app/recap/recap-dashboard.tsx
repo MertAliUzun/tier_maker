@@ -201,17 +201,17 @@ function GenreTooltip({ active, payload }: ChartTooltipProps) {
 
 function DeveloperCard({
   developer,
-  maxMinutes,
+  maxGames,
   index,
 }: {
   developer: DeveloperEntry
-  maxMinutes: number
+  maxGames: number
   index: number
 }) {
   const [open, setOpen] = useState(false)
   const popoverId = useId()
-  const barWidth = Math.max(6, Math.round((developer.minutes / maxMinutes) * 100))
   const gameCount = developer.games.length
+  const barWidth = Math.max(8, Math.round((gameCount / maxGames) * 100))
 
   return (
     <article
@@ -225,11 +225,12 @@ function DeveloperCard({
       <div className="recap-dev-top">
         <div>
           <h3>{developer.name}</h3>
-          <p>
-            {gameCount} {gameCount === 1 ? 'game' : 'games'} played
-          </p>
+          <p>{formatHours(developer.minutes)} hrs played</p>
         </div>
-        <span className="recap-dev-hours">{formatHours(developer.minutes)} hrs</span>
+        <span className="recap-dev-count" aria-label={`${gameCount} ${gameCount === 1 ? 'game' : 'games'} played`}>
+          <strong>{gameCount}</strong>
+          <span>{gameCount === 1 ? 'game' : 'games'}</span>
+        </span>
       </div>
       <div className="recap-dev-track" aria-hidden="true">
         <span className="recap-dev-fill" style={{ width: `${barWidth}%`, animationDelay: `${index * 55}ms` }} />
@@ -875,8 +876,8 @@ export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboa
   )
 
   const shownGenreCount = Math.min(genreBreakdown.length, 6)
-  const topDevelopers = developerBreakdown.slice(0, 6)
-  const maxDeveloperMinutes = topDevelopers[0]?.minutes || 1
+  const topDevelopers = developerBreakdown.slice(0, 10)
+  const maxDeveloperGames = topDevelopers[0]?.games.length || 1
   const maxGameHours = Math.max(...mostPlayed.map((game) => game.playtimeMinutes / 60), 1)
 
   const mostPlayedChartData = mostPlayed.map((game) => ({
@@ -1229,8 +1230,8 @@ export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboa
                 <p className="recap-kicker">Studio loyalty</p>
                 <h2 id="recap-studios-title">The developers behind your year.</h2>
                 <p>
-                  Each game counts once, toward its first-listed studio. Bars are scaled to your most-played studio —
-                  hover a studio to see which games made up its hours.
+                  Studios ranked by how many games you added from each, with playtime breaking ties. Each game counts
+                  once, toward its first-listed studio — hover a studio to see its games.
                 </p>
               </header>
               <div className="recap-dev-grid">
@@ -1238,7 +1239,7 @@ export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboa
                   <DeveloperCard
                     key={developer.name}
                     developer={developer}
-                    maxMinutes={maxDeveloperMinutes}
+                    maxGames={maxDeveloperGames}
                     index={index}
                   />
                 ))}
