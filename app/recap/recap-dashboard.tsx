@@ -74,8 +74,8 @@ type MonthColumn = {
   rects: MonthRect[]
 }
 
-const MONTH_RECT_COLORS = ['#d7f35f', '#78a9f2', '#a9c4f4']
-const MONTH_OTHER_COLOR = '#4d5563'
+const MONTH_RECT_COLORS = ['#4f80d4', '#7ea6ea', '#2f4a74']
+const MONTH_OTHER_COLOR = '#3a414d'
 
 type TooltipPayloadItem = { payload?: unknown }
 type ChartTooltipProps = { active?: boolean; payload?: TooltipPayloadItem[] }
@@ -201,22 +201,36 @@ function GenreTooltip({ active, payload }: ChartTooltipProps) {
 
 function DeveloperCard({
   developer,
-  maxMinutes,
+  maxGames,
   index,
 }: {
   developer: DeveloperEntry
-  maxMinutes: number
+  maxGames: number
   index: number
 }) {
   const [open, setOpen] = useState(false)
+  const [openUp, setOpenUp] = useState(false)
+  const cardRef = useRef<HTMLElement>(null)
   const popoverId = useId()
-  const barWidth = Math.max(6, Math.round((developer.minutes / maxMinutes) * 100))
   const gameCount = developer.games.length
+  const barWidth = Math.max(8, Math.round((gameCount / maxGames) * 100))
+
+  function revealGames() {
+    const rect = cardRef.current?.getBoundingClientRect()
+    if (rect && typeof window !== 'undefined') {
+      const popoverHeight = Math.min(gameCount * 44 + 46, 220) + 22
+      const spaceBelow = window.innerHeight - rect.bottom
+      const spaceAbove = rect.top
+      setOpenUp(spaceBelow < popoverHeight && spaceAbove > spaceBelow)
+    }
+    setOpen(true)
+  }
 
   return (
     <article
-      className={`recap-dev-card${open ? ' is-open' : ''}`}
-      onMouseEnter={() => setOpen(true)}
+      ref={cardRef}
+      className={`recap-dev-card${open ? ' is-open' : ''}${openUp ? ' is-up' : ''}`}
+      onMouseEnter={revealGames}
       onMouseLeave={() => setOpen(false)}
       onKeyDown={(event) => {
         if (event.key === 'Escape') setOpen(false)
@@ -225,11 +239,12 @@ function DeveloperCard({
       <div className="recap-dev-top">
         <div>
           <h3>{developer.name}</h3>
-          <p>
-            {gameCount} {gameCount === 1 ? 'game' : 'games'} played
-          </p>
+          <p>{formatHours(developer.minutes)} hrs played</p>
         </div>
-        <span className="recap-dev-hours">{formatHours(developer.minutes)} hrs</span>
+        <span className="recap-dev-count" aria-label={`${gameCount} ${gameCount === 1 ? 'game' : 'games'} played`}>
+          <strong>{gameCount}</strong>
+          <span>{gameCount === 1 ? 'game' : 'games'}</span>
+        </span>
       </div>
       <div className="recap-dev-track" aria-hidden="true">
         <span className="recap-dev-fill" style={{ width: `${barWidth}%`, animationDelay: `${index * 55}ms` }} />
@@ -240,9 +255,9 @@ function DeveloperCard({
         aria-expanded={open}
         aria-controls={popoverId}
         aria-label={`Games played from ${developer.name}`}
-        onFocus={() => setOpen(true)}
+        onFocus={revealGames}
         onBlur={() => setOpen(false)}
-        onClick={() => setOpen(true)}
+        onClick={revealGames}
       >
         <span>{gameCount === 1 ? 'View game' : `View ${gameCount} games`}</span>
         <ChevronDown aria-hidden="true" />
@@ -503,6 +518,98 @@ function MonthStatCell({
   )
 }
 
+const SCORECARD_PAGE_SIZE = 10
+
+function Scorecard({ games }: { games: RecapGame[] }) {
+  const [page, setPage] = useState(0)
+  const pageCount = Math.max(1, Math.ceil(games.length / SCORECARD_PAGE_SIZE))
+  const currentPage = Math.min(page, pageCount - 1)
+  const start = currentPage * SCORECARD_PAGE_SIZE
+  const visible = games.slice(start, start + SCORECARD_PAGE_SIZE)
+  const firstRank = start + 1
+  const lastRank = start + visible.length
+  const hasPager = pageCount > 1
+
+  return (
+    <div className="recap-card recap-fav-card">
+      <div className="recap-card-head">
+        <div>
+          <h3>The scorecard</h3>
+          <p>Ranked by your personal rating{games[0] ? ` · #1 is ${games[0].name}` : ''}</p>
+        </div>
+        <div className="recap-fav-controls">
+          <span className="recap-card-badge">{games.length} rated</span>
+          {hasPager ? (
+            <div className="recap-fav-pager">
+              <button
+                type="button"
+                className="recap-month-arrow"
+                onClick={() => setPage(currentPage - 1)}
+                disabled={currentPage === 0}
+                aria-label="Previous 10 games"
+              >
+                <ChevronLeft aria-hidden="true" />
+              </button>
+              <span className="recap-fav-page" aria-live="polite">
+                {firstRank}–{lastRank} of {games.length}
+              </span>
+              <button
+                type="button"
+                className="recap-month-arrow"
+                onClick={() => setPage(currentPage + 1)}
+                disabled={currentPage >= pageCount - 1}
+                aria-label="Next 10 games"
+              >
+                <ChevronRight aria-hidden="true" />
+              </button>
+            </div>
+          ) : null}
+        </div>
+      </div>
+      <ol
+        key={currentPage}
+        className="recap-fav-list"
+        aria-label={visible.length > 0 ? `Rated games, ranks ${firstRank} to ${lastRank}` : 'No rated games'}
+      >
+        {visible.map((game, index) => {
+          const rank = start + index + 1
+          return (
+            <li
+              key={game.id}
+              className="recap-fav-row"
+              style={{ '--delay': `${index * 45}ms` } as CSSProperties}
+            >
+              <span className="recap-fav-rank" aria-label={`Rank ${rank}`}>
+                {String(rank).padStart(2, '0')}
+              </span>
+              <GameCover game={game} className="recap-fav-cover" />
+              <div className="recap-fav-main">
+                <div className="recap-fav-title-row">
+                  <div className="recap-fav-copy">
+                    <h4>{game.name}</h4>
+                    <p>
+                      {game.developers[0] ?? 'Unknown studio'} · {game.platform} · {formatHours(game.playtimeMinutes)} hrs
+                    </p>
+                  </div>
+                  <span className="recap-fav-score" aria-label={`Rated ${game.userRating.toFixed(1)} out of 10`}>
+                    {game.userRating.toFixed(1)}
+                  </span>
+                </div>
+                <div className="recap-fav-track" aria-hidden="true">
+                  <span
+                    className={`recap-fav-fill${game.userRating >= 9 ? ' is-top' : ''}`}
+                    style={{ width: `${game.userRating * 10}%` }}
+                  />
+                </div>
+              </div>
+            </li>
+          )
+        })}
+      </ol>
+    </div>
+  )
+}
+
 function MonthCarousel({ months }: { months: MonthSpotlight[] }) {
   const [activeIndex, setActiveIndex] = useState(() => {
     const firstPlayed = months.findIndex((month) => month.minutes > 0)
@@ -711,7 +818,7 @@ export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboa
   const excludedCount = games.length - yearGames.length
 
   const summary = useMemo(() => getRecapSummary(yearGames), [yearGames])
-  const topRated = useMemo(() => getTopRatedGames(yearGames, 10), [yearGames])
+  const topRated = useMemo(() => getTopRatedGames(yearGames), [yearGames])
   const mostPlayed = useMemo(() => getMostPlayedGames(yearGames, 10), [yearGames])
   const genreBreakdown = useMemo(() => getGenreBreakdown(yearGames), [yearGames])
   const developerBreakdown = useMemo(() => getDeveloperBreakdown(yearGames), [yearGames])
@@ -783,8 +890,8 @@ export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboa
   )
 
   const shownGenreCount = Math.min(genreBreakdown.length, 6)
-  const topDevelopers = developerBreakdown.slice(0, 6)
-  const maxDeveloperMinutes = topDevelopers[0]?.minutes || 1
+  const topDevelopers = developerBreakdown.slice(0, 10)
+  const maxDeveloperGames = topDevelopers[0]?.games.length || 1
   const maxGameHours = Math.max(...mostPlayed.map((game) => game.playtimeMinutes / 60), 1)
 
   const mostPlayedChartData = mostPlayed.map((game) => ({
@@ -820,7 +927,6 @@ export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboa
     setImportError(initialError)
   }
 
-  const topRatedLabel = topRated.length > 0 ? topRated.map((game) => `${game.name} ${game.userRating.toFixed(1)}`).join(', ') : 'No rated games'
   const mostPlayedLabel =
     mostPlayed.length > 0
       ? mostPlayed.map((game) => `${game.name}, ${formatHours(game.playtimeMinutes)} hours`).join('; ')
@@ -980,52 +1086,11 @@ export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboa
                 <p className="recap-kicker">The favorites</p>
                 <h2 id="recap-favorites-title">Your highest-rated games.</h2>
                 <p>
-                  Your top scores from games added in {RECAP_YEAR}. Bar length maps to your rating, so the games you loved
-                  most sit at the top.
+                  Every score you gave games added in {RECAP_YEAR}, ranked highest first. Bar length maps to your rating,
+                  and the arrows page through 10 games at a time.
                 </p>
               </header>
-              <div className="recap-card recap-fav-card">
-                <div className="recap-card-head">
-                  <div>
-                    <h3>The scorecard</h3>
-                    <p>Ranked by your personal rating{topRated[0] ? ` · #1 is ${topRated[0].name}` : ''}</p>
-                  </div>
-                  <span className="recap-card-badge">Top {topRated.length}</span>
-                </div>
-                <ol className="recap-fav-list" aria-label={topRatedLabel}>
-                  {topRated.map((game, index) => (
-                    <li
-                      key={game.id}
-                      className="recap-fav-row"
-                      style={{ '--delay': `${index * 45}ms` } as CSSProperties}
-                    >
-                      <span className="recap-fav-rank" aria-label={`Rank ${index + 1}`}>
-                        {String(index + 1).padStart(2, '0')}
-                      </span>
-                      <GameCover game={game} className="recap-fav-cover" />
-                      <div className="recap-fav-main">
-                        <div className="recap-fav-title-row">
-                          <div className="recap-fav-copy">
-                            <h4>{game.name}</h4>
-                            <p>
-                              {game.developers[0] ?? 'Unknown studio'} · {game.platform} · {formatHours(game.playtimeMinutes)} hrs
-                            </p>
-                          </div>
-                          <span className="recap-fav-score" aria-label={`Rated ${game.userRating.toFixed(1)} out of 10`}>
-                            {game.userRating.toFixed(1)}
-                          </span>
-                        </div>
-                        <div className="recap-fav-track" aria-hidden="true">
-                          <span
-                            className={`recap-fav-fill${game.userRating >= 9 ? ' is-top' : ''}`}
-                            style={{ width: `${game.userRating * 10}%` }}
-                          />
-                        </div>
-                      </div>
-                    </li>
-                  ))}
-                </ol>
-              </div>
+              <Scorecard games={topRated} />
             </section>
 
             <div className="recap-split">
@@ -1179,8 +1244,8 @@ export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboa
                 <p className="recap-kicker">Studio loyalty</p>
                 <h2 id="recap-studios-title">The developers behind your year.</h2>
                 <p>
-                  Each game counts once, toward its first-listed studio. Bars are scaled to your most-played studio —
-                  hover a studio to see which games made up its hours.
+                  Studios ranked by how many games you added from each, with playtime breaking ties. Each game counts
+                  once, toward its first-listed studio — hover a studio to see its games.
                 </p>
               </header>
               <div className="recap-dev-grid">
@@ -1188,7 +1253,7 @@ export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboa
                   <DeveloperCard
                     key={developer.name}
                     developer={developer}
-                    maxMinutes={maxDeveloperMinutes}
+                    maxGames={maxDeveloperGames}
                     index={index}
                   />
                 ))}
@@ -1208,7 +1273,7 @@ export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboa
               <div className="recap-card recap-chart-card recap-month-chart-card">
                 <div className="recap-card-head">
                   <div>
-                    <h3>Playtime by month added</h3>
+                    <h3>Playtime by month</h3>
                     <p>Column height is total hours; each stacked block is a game&apos;s playtime</p>
                   </div>
                   <span className="recap-card-badge">{gameCountLabel(yearGames.length)}</span>

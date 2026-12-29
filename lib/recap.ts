@@ -245,7 +245,7 @@ export function formatHours(minutes: number) {
   return Number.isInteger(hours) ? hours.toLocaleString('en-US') : hours.toLocaleString('en-US', { maximumFractionDigits: 1 })
 }
 
-export function getTopRatedGames(games: RecapGame[], limit = 10) {
+export function getTopRatedGames(games: RecapGame[], limit?: number) {
   return [...games]
     .filter((game) => game.userRating > 0)
     .sort((first, second) => second.userRating - first.userRating || second.playtimeMinutes - first.playtimeMinutes)
@@ -310,7 +310,10 @@ export function getDeveloperBreakdown(games: RecapGame[]) {
         (first, second) => second.playtimeMinutes - first.playtimeMinutes || second.userRating - first.userRating,
       ),
     }))
-    .sort((first, second) => second.minutes - first.minutes)
+    .sort(
+      (first, second) =>
+        second.games.length - first.games.length || second.minutes - first.minutes || first.name.localeCompare(second.name),
+    )
 }
 
 export function getMonthlyBreakdown(games: RecapGame[]) {
