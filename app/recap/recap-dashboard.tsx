@@ -411,11 +411,104 @@ function formatBeatDate(iso: string | null) {
   return `${name.slice(0, 3)} ${Number(day)}`
 }
 
+type MonthStatKind = 'playtime' | 'score'
+
+function MonthStatCell({
+  kind,
+  month,
+  open,
+  onOpen,
+  onClose,
+}: {
+  kind: MonthStatKind
+  month: MonthSpotlight
+  open: boolean
+  onOpen: () => void
+  onClose: () => void
+}) {
+  const popoverId = useId()
+  const isPlaytime = kind === 'playtime'
+  const valueFor = (game: MonthSpotlight['timeline'][number]) =>
+    isPlaytime
+      ? `${formatHours(game.playtimeMinutes)}h`
+      : game.userRating > 0
+        ? game.userRating.toFixed(1)
+        : '—'
+  const rows = [...month.timeline].sort((a, b) =>
+    isPlaytime ? b.playtimeMinutes - a.playtimeMinutes : b.userRating - a.userRating,
+  )
+  const average = month.averageRating > 0 ? month.averageRating.toFixed(1) : '—'
+  const gameCount = month.timeline.length
+
+  useEffect(() => {
+    if (!open) return
+    function handleKeyDown(event: globalThis.KeyboardEvent) {
+      if (event.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [open, onClose])
+
+  return (
+    <div
+      className={`recap-month-overview-cell is-hoverable${isPlaytime ? '' : ' is-score'}${open ? ' is-open' : ''}`}
+      onMouseEnter={onOpen}
+      onMouseLeave={(event) => {
+        if (!event.currentTarget.contains(document.activeElement)) onClose()
+      }}
+    >
+      <button
+        type="button"
+        className="recap-month-stat"
+        aria-expanded={open}
+        aria-controls={popoverId}
+        onClick={onOpen}
+        onFocus={onOpen}
+        onBlur={onClose}
+      >
+        <span className="recap-month-overview-label">{isPlaytime ? 'Playtime' : 'Average score'}</span>
+        <span className="recap-month-overview-value">{isPlaytime ? `${formatHours(month.minutes)}h` : average}</span>
+        <span className="recap-month-overview-note">
+          {isPlaytime
+            ? gameCount === 1
+              ? '1 game beaten'
+              : `${gameCount} games beaten`
+            : month.ratedCount === 1
+              ? '1 rated game'
+              : `${month.ratedCount} rated games`}
+        </span>
+      </button>
+      <div id={popoverId} role="tooltip" className="recap-month-stat-popover">
+        <div className="recap-month-stat-popover-inner">
+          <p className="recap-month-stat-popover-title">
+            {month.name} · {isPlaytime ? 'Playtime by game' : 'Scores by game'}
+          </p>
+          <ul>
+            {rows.map((game) => (
+              <li key={game.id}>
+                <span>{game.name}</span>
+                <strong className={!isPlaytime && game.userRating <= 0 ? 'is-unrated' : undefined}>
+                  {valueFor(game)}
+                </strong>
+              </li>
+            ))}
+          </ul>
+          <p className="recap-month-stat-popover-total">
+            <span>{isPlaytime ? `Total across ${gameCount === 1 ? '1 game' : `${gameCount} games`}` : 'Average of rated games'}</span>
+            <strong>{isPlaytime ? `${formatHours(month.minutes)}h` : average}</strong>
+          </p>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function MonthCarousel({ months }: { months: MonthSpotlight[] }) {
   const [activeIndex, setActiveIndex] = useState(() => {
     const firstPlayed = months.findIndex((month) => month.minutes > 0)
     return firstPlayed >= 0 ? firstPlayed : 0
   })
+  const [openStat, setOpenStat] = useState<MonthStatKind | null>(null)
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([])
   const pickerId = useId()
   const panelId = `${pickerId}-panel`
@@ -433,6 +526,7 @@ function MonthCarousel({ months }: { months: MonthSpotlight[] }) {
   function selectMonth(index: number, focusTab = false) {
     const bounded = Math.min(Math.max(index, 0), months.length - 1)
     setActiveIndex(bounded)
+    setOpenStat(null)
     if (focusTab) tabRefs.current[bounded]?.focus()
   }
 
@@ -504,13 +598,6 @@ function MonthCarousel({ months }: { months: MonthSpotlight[] }) {
           <>
             <div className="recap-month-list-head">
               <h4>{active.usingTopFallback ? `Top 3 of ${active.name}` : 'Rated 7.5 or higher'}</h4>
-              <p>
-                {active.usingTopFallback
-                  ? active.timeline.length > 3
-                    ? 'Fewer than three games reached 7.5, so these are the top three scores of the month.'
-                    : 'Every game beaten this month, highest score first.'
-                  : 'All games you scored 7.5 or higher, in the order you beat them.'}
-              </p>
             </div>
             <ol className="recap-month-timeline" aria-label={`${active.name} highlights in the order you beat them`}>
               {active.featured.map((game) => (
@@ -542,19 +629,23 @@ function MonthCarousel({ months }: { months: MonthSpotlight[] }) {
 
             <div className="recap-month-overview">
               <p className="recap-kicker">{active.name} at a glance</p>
-              <dl className="recap-month-overview-grid">
+              <div className="recap-month-overview-grid">
+                <MonthStatCell
+                  kind="playtime"
+                  month={active}
+                  open={openStat === 'playtime'}
+                  onOpen={() => setOpenStat('playtime')}
+                  onClose={() => setOpenStat((current) => (current === 'playtime' ? null : current))}
+                />
+                <MonthStatCell
+                  kind="score"
+                  month={active}
+                  open={openStat === 'score'}
+                  onOpen={() => setOpenStat('score')}
+                  onClose={() => setOpenStat((current) => (current === 'score' ? null : current))}
+                />
                 <div className="recap-month-overview-cell">
-                  <dt>Playtime</dt>
-                  <dd>{formatHours(active.minutes)}h</dd>
-                  <p>{active.timeline.length === 1 ? '1 game beaten' : `${active.timeline.length} games beaten`}</p>
-                </div>
-                <div className="recap-month-overview-cell">
-                  <dt>Average score</dt>
-                  <dd>{active.averageRating > 0 ? active.averageRating.toFixed(1) : '—'}</dd>
-                  <p>{active.ratedCount === 1 ? '1 rated game' : `${active.ratedCount} rated games`}</p>
-                </div>
-                <div className="recap-month-overview-cell">
-                  <dt>Highest rated</dt>
+                  <p className="recap-month-overview-label">Highest rated</p>
                   <ul className="recap-month-ranked">
                     {active.topRated.map((game) => (
                       <li key={game.id}>
@@ -565,7 +656,7 @@ function MonthCarousel({ months }: { months: MonthSpotlight[] }) {
                   </ul>
                 </div>
                 <div className="recap-month-overview-cell">
-                  <dt>Longest played</dt>
+                  <p className="recap-month-overview-label">Longest played</p>
                   {active.longest ? (
                     <div className="recap-month-longest">
                       <GameCover game={active.longest} className="recap-month-longest-cover" />
@@ -576,7 +667,7 @@ function MonthCarousel({ months }: { months: MonthSpotlight[] }) {
                     </div>
                   ) : null}
                 </div>
-              </dl>
+              </div>
             </div>
           </>
         )}
