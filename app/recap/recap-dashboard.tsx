@@ -63,7 +63,6 @@ type MonthRect = {
   color: string
   minutes: number
   share: number
-  cover?: RecapGame
   games: { id: string; name: string; minutes: number }[]
 }
 
@@ -277,94 +276,6 @@ type StackHover = {
   below: boolean
 }
 
-function MonthStackTile({
-  column,
-  rect,
-  open,
-  tooltipId,
-  onShowTip,
-  onHideTip,
-}: {
-  column: MonthColumn
-  rect: MonthRect
-  open: boolean
-  tooltipId: string
-  onShowTip: (target: HTMLElement) => void
-  onHideTip: () => void
-}) {
-  const tileRef = useRef<HTMLButtonElement>(null)
-  const [portrait, setPortrait] = useState<{ width: number; height: number } | null>(null)
-  const coverUrl = rect.cover?.imageUrl
-
-  useEffect(() => {
-    const tile = tileRef.current
-    if (!tile || !coverUrl) {
-      setPortrait(null)
-      return
-    }
-
-    function measure() {
-      if (!tileRef.current) return
-      const { width, height } = tileRef.current.getBoundingClientRect()
-      const portraitWidth = Math.min(width * 0.52, 46)
-      const portraitHeight = portraitWidth * 1.5
-      const margin = Math.max(3, portraitWidth * 0.12)
-      const fits = portraitWidth >= 10 && height >= portraitHeight + margin * 2
-      const next = fits ? { width: portraitWidth, height: portraitHeight } : null
-      setPortrait((current) => {
-        if (next === null) return current === null ? current : null
-        if (current && Math.abs(current.width - next.width) < 0.5 && Math.abs(current.height - next.height) < 0.5) {
-          return current
-        }
-        return next
-      })
-    }
-
-    measure()
-    const observer = new ResizeObserver(measure)
-    observer.observe(tile)
-    return () => observer.disconnect()
-  }, [coverUrl])
-
-  const hours = formatHours(rect.minutes)
-  const tileLabel =
-    rect.kind === 'game'
-      ? `${rect.name}, ${hours} hours in ${column.name}`
-      : `Other in ${column.name}: ${gameCountLabel(rect.games.length)}, ${hours} hours`
-
-  return (
-    <div className="recap-stack-segment" style={{ flexGrow: Math.max(rect.minutes, 0.01) }}>
-      <button
-        ref={tileRef}
-        type="button"
-        className={`recap-stack-tile is-${rect.kind}${open ? ' is-open' : ''}`}
-        style={{ backgroundColor: rect.color }}
-        aria-label={tileLabel}
-        aria-describedby={open ? tooltipId : undefined}
-        onMouseEnter={(event) => onShowTip(event.currentTarget)}
-        onFocus={(event) => onShowTip(event.currentTarget)}
-        onBlur={onHideTip}
-        onClick={(event) => {
-          event.stopPropagation()
-          onShowTip(event.currentTarget)
-        }}
-        onKeyDown={(event) => {
-          if (event.key === 'Escape') onHideTip()
-        }}
-      >
-        {portrait && rect.cover ? (
-          <span
-            className="recap-stack-portrait"
-            style={{ width: `${portrait.width}px`, height: `${portrait.height}px` }}
-          >
-            <GameCover game={rect.cover} className="recap-stack-portrait-img" />
-          </span>
-        ) : null}
-      </button>
-    </div>
-  )
-}
-
 function MonthStackChart({ columns, ariaLabel }: { columns: MonthColumn[]; ariaLabel: string }) {
   const containerRef = useRef<HTMLDivElement>(null)
   const tooltipId = useId()
@@ -416,16 +327,37 @@ function MonthStackChart({ columns, ariaLabel }: { columns: MonthColumn[]; ariaL
                 <div className="recap-stack-bars" style={{ height: `${Math.max(heightShare, 2)}%` }}>
                   {column.rects.map((rect) => {
                     const key = `${column.monthIndex}-${rect.id}`
+                    const isOpen = hovered?.key === key
+                    const hours = formatHours(rect.minutes)
+                    const tileLabel =
+                      rect.kind === 'game'
+                        ? `${rect.name}, ${hours} hours in ${column.name}`
+                        : `Other in ${column.name}: ${gameCountLabel(rect.games.length)}, ${hours} hours`
+
                     return (
-                      <MonthStackTile
+                      <div
                         key={rect.id}
-                        column={column}
-                        rect={rect}
-                        open={hovered?.key === key}
-                        tooltipId={tooltipId}
-                        onShowTip={(target) => showTip(column, rect, target)}
-                        onHideTip={() => setHovered(null)}
-                      />
+                        className="recap-stack-segment"
+                        style={{ flexGrow: Math.max(rect.minutes, 0.01) }}
+                      >
+                        <button
+                          type="button"
+                          className={`recap-stack-tile is-${rect.kind}${isOpen ? ' is-open' : ''}`}
+                          style={{ backgroundColor: rect.color }}
+                          aria-label={tileLabel}
+                          aria-describedby={isOpen ? tooltipId : undefined}
+                          onMouseEnter={(event) => showTip(column, rect, event.currentTarget)}
+                          onFocus={(event) => showTip(column, rect, event.currentTarget)}
+                          onBlur={() => setHovered(null)}
+                          onClick={(event) => {
+                            event.stopPropagation()
+                            showTip(column, rect, event.currentTarget)
+                          }}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Escape') setHovered(null)
+                          }}
+                        />
+                      </div>
                     )
                   })}
                 </div>
@@ -567,6 +499,98 @@ function MonthStatCell({
           </p>
         </div>
       </div>
+    </div>
+  )
+}
+
+const SCORECARD_PAGE_SIZE = 10
+
+function Scorecard({ games }: { games: RecapGame[] }) {
+  const [page, setPage] = useState(0)
+  const pageCount = Math.max(1, Math.ceil(games.length / SCORECARD_PAGE_SIZE))
+  const currentPage = Math.min(page, pageCount - 1)
+  const start = currentPage * SCORECARD_PAGE_SIZE
+  const visible = games.slice(start, start + SCORECARD_PAGE_SIZE)
+  const firstRank = start + 1
+  const lastRank = start + visible.length
+  const hasPager = pageCount > 1
+
+  return (
+    <div className="recap-card recap-fav-card">
+      <div className="recap-card-head">
+        <div>
+          <h3>The scorecard</h3>
+          <p>Ranked by your personal rating{games[0] ? ` · #1 is ${games[0].name}` : ''}</p>
+        </div>
+        <div className="recap-fav-controls">
+          <span className="recap-card-badge">{games.length} rated</span>
+          {hasPager ? (
+            <div className="recap-fav-pager">
+              <button
+                type="button"
+                className="recap-month-arrow"
+                onClick={() => setPage(currentPage - 1)}
+                disabled={currentPage === 0}
+                aria-label="Previous 10 games"
+              >
+                <ChevronLeft aria-hidden="true" />
+              </button>
+              <span className="recap-fav-page" aria-live="polite">
+                {firstRank}–{lastRank} of {games.length}
+              </span>
+              <button
+                type="button"
+                className="recap-month-arrow"
+                onClick={() => setPage(currentPage + 1)}
+                disabled={currentPage >= pageCount - 1}
+                aria-label="Next 10 games"
+              >
+                <ChevronRight aria-hidden="true" />
+              </button>
+            </div>
+          ) : null}
+        </div>
+      </div>
+      <ol
+        key={currentPage}
+        className="recap-fav-list"
+        aria-label={visible.length > 0 ? `Rated games, ranks ${firstRank} to ${lastRank}` : 'No rated games'}
+      >
+        {visible.map((game, index) => {
+          const rank = start + index + 1
+          return (
+            <li
+              key={game.id}
+              className="recap-fav-row"
+              style={{ '--delay': `${index * 45}ms` } as CSSProperties}
+            >
+              <span className="recap-fav-rank" aria-label={`Rank ${rank}`}>
+                {String(rank).padStart(2, '0')}
+              </span>
+              <GameCover game={game} className="recap-fav-cover" />
+              <div className="recap-fav-main">
+                <div className="recap-fav-title-row">
+                  <div className="recap-fav-copy">
+                    <h4>{game.name}</h4>
+                    <p>
+                      {game.developers[0] ?? 'Unknown studio'} · {game.platform} · {formatHours(game.playtimeMinutes)} hrs
+                    </p>
+                  </div>
+                  <span className="recap-fav-score" aria-label={`Rated ${game.userRating.toFixed(1)} out of 10`}>
+                    {game.userRating.toFixed(1)}
+                  </span>
+                </div>
+                <div className="recap-fav-track" aria-hidden="true">
+                  <span
+                    className={`recap-fav-fill${game.userRating >= 9 ? ' is-top' : ''}`}
+                    style={{ width: `${game.userRating * 10}%` }}
+                  />
+                </div>
+              </div>
+            </li>
+          )
+        })}
+      </ol>
     </div>
   )
 }
@@ -779,7 +803,7 @@ export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboa
   const excludedCount = games.length - yearGames.length
 
   const summary = useMemo(() => getRecapSummary(yearGames), [yearGames])
-  const topRated = useMemo(() => getTopRatedGames(yearGames, 10), [yearGames])
+  const topRated = useMemo(() => getTopRatedGames(yearGames), [yearGames])
   const mostPlayed = useMemo(() => getMostPlayedGames(yearGames, 10), [yearGames])
   const genreBreakdown = useMemo(() => getGenreBreakdown(yearGames), [yearGames])
   const developerBreakdown = useMemo(() => getDeveloperBreakdown(yearGames), [yearGames])
@@ -825,7 +849,6 @@ export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboa
           color: MONTH_RECT_COLORS[index % MONTH_RECT_COLORS.length],
           minutes: game.playtimeMinutes,
           share: total > 0 ? (game.playtimeMinutes / total) * 100 : 0,
-          cover: game,
           games: [],
         }))
         const restMinutes = restGames.reduce((sum, game) => sum + game.playtimeMinutes, 0)
@@ -889,7 +912,6 @@ export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboa
     setImportError(initialError)
   }
 
-  const topRatedLabel = topRated.length > 0 ? topRated.map((game) => `${game.name} ${game.userRating.toFixed(1)}`).join(', ') : 'No rated games'
   const mostPlayedLabel =
     mostPlayed.length > 0
       ? mostPlayed.map((game) => `${game.name}, ${formatHours(game.playtimeMinutes)} hours`).join('; ')
@@ -1049,52 +1071,11 @@ export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboa
                 <p className="recap-kicker">The favorites</p>
                 <h2 id="recap-favorites-title">Your highest-rated games.</h2>
                 <p>
-                  Your top scores from games added in {RECAP_YEAR}. Bar length maps to your rating, so the games you loved
-                  most sit at the top.
+                  Every score you gave games added in {RECAP_YEAR}, ranked highest first. Bar length maps to your rating,
+                  and the arrows page through 10 games at a time.
                 </p>
               </header>
-              <div className="recap-card recap-fav-card">
-                <div className="recap-card-head">
-                  <div>
-                    <h3>The scorecard</h3>
-                    <p>Ranked by your personal rating{topRated[0] ? ` · #1 is ${topRated[0].name}` : ''}</p>
-                  </div>
-                  <span className="recap-card-badge">Top {topRated.length}</span>
-                </div>
-                <ol className="recap-fav-list" aria-label={topRatedLabel}>
-                  {topRated.map((game, index) => (
-                    <li
-                      key={game.id}
-                      className="recap-fav-row"
-                      style={{ '--delay': `${index * 45}ms` } as CSSProperties}
-                    >
-                      <span className="recap-fav-rank" aria-label={`Rank ${index + 1}`}>
-                        {String(index + 1).padStart(2, '0')}
-                      </span>
-                      <GameCover game={game} className="recap-fav-cover" />
-                      <div className="recap-fav-main">
-                        <div className="recap-fav-title-row">
-                          <div className="recap-fav-copy">
-                            <h4>{game.name}</h4>
-                            <p>
-                              {game.developers[0] ?? 'Unknown studio'} · {game.platform} · {formatHours(game.playtimeMinutes)} hrs
-                            </p>
-                          </div>
-                          <span className="recap-fav-score" aria-label={`Rated ${game.userRating.toFixed(1)} out of 10`}>
-                            {game.userRating.toFixed(1)}
-                          </span>
-                        </div>
-                        <div className="recap-fav-track" aria-hidden="true">
-                          <span
-                            className={`recap-fav-fill${game.userRating >= 9 ? ' is-top' : ''}`}
-                            style={{ width: `${game.userRating * 10}%` }}
-                          />
-                        </div>
-                      </div>
-                    </li>
-                  ))}
-                </ol>
-              </div>
+              <Scorecard games={topRated} />
             </section>
 
             <div className="recap-split">
