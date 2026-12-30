@@ -485,11 +485,16 @@ function MonthStatCell({
         <span className="recap-month-overview-label">{isPlaytime ? 'Playtime' : 'Average score'}</span>
         <span className="recap-month-overview-value">{isPlaytime ? `${formatHours(month.minutes)}h` : average}</span>
         <span className="recap-month-overview-note">
-          {isPlaytime
-            ? `${gameCount === 1 ? '1 game' : `${gameCount} games`} beaten · ${formatHours(month.minutes / 30)} hrs/day`
-            : month.ratedCount === 1
-              ? '1 rated game'
-              : `${month.ratedCount} rated games`}
+          {isPlaytime ? (
+            <>
+              {gameCount === 1 ? '1 game' : `${gameCount} games`} beaten
+              <span className="recap-month-overview-subnote">{formatHours(month.minutes / 30)} hrs/day</span>
+            </>
+          ) : month.ratedCount === 1 ? (
+            '1 rated game'
+          ) : (
+            `${month.ratedCount} rated games`
+          )}
         </span>
       </button>
       <div id={popoverId} role="tooltip" className="recap-month-stat-popover">
@@ -518,6 +523,14 @@ function MonthStatCell({
 }
 
 const SCORECARD_PAGE_SIZE = 10
+
+const HERO_HAND_SLOTS: Record<number, number[]> = {
+  1: [0],
+  2: [0, 1],
+  3: [1, 0, 2],
+  4: [2, 0, 1, 3],
+  5: [3, 2, 0, 1, 4],
+}
 
 function Scorecard({ games }: { games: RecapGame[] }) {
   const [page, setPage] = useState(0)
@@ -812,12 +825,13 @@ export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboa
   const [games, setGames] = useState(initialGames)
   const [source, setSource] = useState(DEFAULT_SOURCE)
   const [importError, setImportError] = useState(initialError)
+  const [activeHandCard, setActiveHandCard] = useState<number | null>(null)
 
   const yearGames = useMemo(() => getYearGames(games), [games])
-  const excludedCount = games.length - yearGames.length
 
   const summary = useMemo(() => getRecapSummary(yearGames), [yearGames])
   const topRated = useMemo(() => getTopRatedGames(yearGames), [yearGames])
+  const heroTopGames = topRated.slice(0, 5)
   const mostPlayed = useMemo(() => getMostPlayedGames(yearGames, 10), [yearGames])
   const genreBreakdown = useMemo(() => getGenreBreakdown(yearGames), [yearGames])
   const developerBreakdown = useMemo(() => getDeveloperBreakdown(yearGames), [yearGames])
@@ -825,7 +839,6 @@ export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboa
   const monthSpotlights = useMemo(() => getMonthSpotlights(months), [months])
   const platforms = useMemo(() => getPlatformBreakdown(yearGames), [yearGames])
 
-  const featureGame = mostPlayed[0]
   const topGenre = genreBreakdown[0]
   const topPlatform = platforms[0]
   const totalHours = summary.totalMinutes / 60
@@ -967,7 +980,7 @@ export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboa
       </header>
 
       <div className="workspace recap-workspace">
-        {yearGames.length === 0 || !featureGame ? (
+        {yearGames.length === 0 || heroTopGames.length === 0 ? (
           <section className="recap-empty">
             <p className="recap-kicker">Nothing to recap yet</p>
             <h1>No {RECAP_YEAR} games found.</h1>
@@ -1019,12 +1032,6 @@ export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboa
                     </button>
                   ) : null}
                 </div>
-                <p className="recap-source" aria-live="polite">
-                  {source} · {gameCountLabel(yearGames.length)} from {RECAP_YEAR}
-                  {excludedCount > 0
-                    ? ` · ${excludedCount} row${excludedCount === 1 ? '' : 's'} outside ${RECAP_YEAR} ignored`
-                    : ''}
-                </p>
                 {importError ? (
                   <p className="recap-import-error" role="alert">
                     <AlertCircle aria-hidden="true" />
@@ -1033,30 +1040,63 @@ export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboa
                 ) : null}
               </div>
 
-              <aside className="recap-hero-feature" aria-label="Most played game of the year">
-                <div className="recap-feature-poster">
-                  <GameCover key={featureGame.id} game={featureGame} className="recap-feature-cover" decorative={false} />
-                  <span className="recap-feature-tag">Most played</span>
+              <aside className="recap-hero-hand" aria-labelledby="recap-hand-kicker">
+                <div className="recap-hand-head">
+                  <p className="recap-hand-kicker" id="recap-hand-kicker">
+                    Your top five
+                  </p>
+                  <p className="recap-hand-hint" aria-hidden="true">
+                    Hover or tap a card to bring it forward
+                  </p>
                 </div>
-                <div className="recap-feature-info">
-                  <p className="recap-feature-eyebrow">Your year in one save file</p>
-                  <h2>{featureGame.name}</h2>
-                  <p className="recap-feature-dev">{featureGame.developers.join(' · ') || 'Unknown studio'}</p>
-                  <div className="recap-feature-numbers">
-                    <div>
-                      <strong>{formatHours(featureGame.playtimeMinutes)}</strong>
-                      <span>hours</span>
-                    </div>
-                    <div>
-                      <strong>{featureGame.userRating.toFixed(1)}</strong>
-                      <span>your score</span>
-                    </div>
-                    <div>
-                      <strong>{featureGame.platform}</strong>
-                      <span>platform</span>
-                    </div>
-                  </div>
-                </div>
+                <ol className="recap-hand-deck" onMouseLeave={() => setActiveHandCard(null)}>
+                  {(HERO_HAND_SLOTS[heroTopGames.length] ?? heroTopGames.map((_, index) => index)).map(
+                    (gameIndex, slotIndex) => {
+                      const game = heroTopGames[gameIndex]
+                      if (!game) return null
+                      const slotOffset = slotIndex - (heroTopGames.length - 1) / 2
+                      const cardLift = Math.abs(slotOffset) <= 1 ? Math.abs(slotOffset) * 3 : 10
+                      return (
+                        <li
+                          key={game.id}
+                          className="recap-hand-card"
+                          style={
+                            {
+                              '--rank': gameIndex,
+                              '--slot': slotOffset,
+                              '--shift-y': `${cardLift}px`,
+                            } as CSSProperties
+                          }
+                          tabIndex={0}
+                          data-active={activeHandCard === gameIndex ? 'true' : undefined}
+                          onClick={() =>
+                            setActiveHandCard((current) => (current === gameIndex ? null : gameIndex))
+                          }
+                        >
+                          <span className="sr-only">
+                            Rank {gameIndex + 1}: {game.name}, score {game.userRating.toFixed(1)} out of 10,{' '}
+                            {formatHours(game.playtimeMinutes)} hours played.
+                          </span>
+                          <GameCover game={game} className="recap-hand-cover" />
+                          <div className="recap-hand-shade" aria-hidden="true" />
+                          <div className="recap-hand-meta" aria-hidden="true">
+                            <p className="recap-hand-name">{game.name}</p>
+                            <div className="recap-hand-metrics">
+                              <div className="recap-hand-metric">
+                                <span>Playtime</span>
+                                <strong>{formatHours(game.playtimeMinutes)} hrs</strong>
+                              </div>
+                              <div className="recap-hand-metric is-score">
+                                <span>Score</span>
+                                <strong>{game.userRating.toFixed(1)}</strong>
+                              </div>
+                            </div>
+                          </div>
+                        </li>
+                      )
+                    },
+                  )}
+                </ol>
               </aside>
             </section>
 
@@ -1110,7 +1150,7 @@ export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboa
                       <h3>Hours by game</h3>
                       <p>Top {mostPlayed.length} games by playtime</p>
                     </div>
-                    <span className="recap-card-badge">{formatHours(summary.totalMinutes)} hrs total</span>
+                    <span className="recap-card-badge is-accent">{formatHours(summary.totalMinutes)} hrs total</span>
                   </div>
                   <div
                     className="recap-mp-chart"
@@ -1278,7 +1318,6 @@ export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboa
                 <div className="recap-card-head">
                   <div>
                     <h3>Playtime by month</h3>
-                    <p>Column height is total hours; each stacked block is a game&apos;s playtime</p>
                   </div>
                   <span className="recap-card-badge">{gameCountLabel(yearGames.length)}</span>
                 </div>

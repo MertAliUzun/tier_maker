@@ -2210,9 +2210,9 @@ body {
 .recap-hero {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: end;
-  gap: clamp(24px, 4vw, 56px);
+  gap: clamp(24px, 3vw, 48px);
   padding: 24px 0 36px;
   border-bottom: 1px solid var(--ui-line);
 }
@@ -2233,7 +2233,7 @@ body {
 }
 
 .recap-hero-copy,
-.recap-hero-feature {
+.recap-hero-hand {
   position: relative;
   z-index: 1;
 }
@@ -2353,13 +2353,6 @@ body {
   flex: 0 0 auto;
 }
 
-.recap-source {
-  margin: 12px 0 0;
-  color: var(--ui-muted);
-  font-size: 11px;
-  line-height: 1.5;
-}
-
 .recap-import-error {
   display: flex;
   align-items: flex-start;
@@ -2377,109 +2370,196 @@ body {
   margin-top: 1px;
 }
 
-.recap-hero-feature {
-  display: grid;
-  width: min(100%, 430px);
-  grid-template-columns: clamp(116px, 12vw, 148px) minmax(0, 1fr);
-  align-items: center;
+.recap-hero-hand {
+  --card-w: clamp(128px, 14vw, 152px);
+  --card-overlap: -0.6;
+  --tilt-step: 5.5deg;
+  display: flex;
+  width: min(100%, 520px);
+  min-width: 0;
+  flex-direction: column;
   justify-self: end;
-  gap: 16px;
-  padding: 14px;
-  border: 1px solid var(--ui-line);
-  border-radius: 18px;
-  background: var(--ui-surface);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.22);
 }
 
-.recap-feature-poster {
+.recap-hand-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 6px;
+}
+
+.recap-hand-kicker {
+  margin: 0;
+  color: var(--recap-lime);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.17em;
+  text-transform: uppercase;
+}
+
+.recap-hand-hint {
+  margin: 0;
+  color: var(--ui-muted);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.recap-hand-deck {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  margin: 0;
+  padding: 34px 0 14px;
+  list-style: none;
+}
+
+.recap-hand-card {
+  --rank: 0;
+  --slot: 0;
+  --shift-y: 0px;
+  --tilt: calc(var(--slot) * var(--tilt-step));
   position: relative;
-  overflow: hidden;
+  z-index: calc(10 - var(--rank));
+  display: block;
+  width: var(--card-w);
+  flex: 0 0 auto;
   aspect-ratio: 3 / 4;
-  border-radius: 12px;
-  background: #20242a;
+  margin-left: calc(var(--card-w) * var(--card-overlap));
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--ui-text) 14%, transparent);
+  border-radius: 14px;
+  background: var(--ui-surface);
+  box-shadow: 0 18px 32px rgba(0, 0, 0, 0.46), 0 2px 6px rgba(0, 0, 0, 0.36);
+  outline: none;
+  transform: translateY(var(--shift-y)) rotate(var(--tilt));
+  transform-origin: 50% 100%;
+  transition: transform 260ms cubic-bezier(0.2, 0.75, 0.25, 1), box-shadow 260ms ease,
+    border-color 220ms ease, filter 220ms ease;
+  cursor: default;
+  will-change: transform;
 }
 
-.recap-feature-cover {
+.recap-hand-card:first-child {
+  margin-left: 0;
+}
+
+.recap-hand-card:is(:hover, :focus-visible, [data-active='true'], :active) {
+  z-index: 30;
+  border-color: color-mix(in srgb, var(--recap-lime) 58%, transparent);
+  box-shadow: 0 28px 48px rgba(0, 0, 0, 0.58), 0 0 0 1px rgba(215, 243, 95, 0.16);
+  transform: translateY(-14px) rotate(0deg) scale(1.08);
+}
+
+.recap-hand-card:focus-visible {
+  outline: 2px solid var(--recap-lime);
+  outline-offset: 3px;
+}
+
+.recap-hand-deck:has(.recap-hand-card:is(:hover, :focus-visible, [data-active='true']))
+  .recap-hand-card:not(:is(:hover, :focus-visible, [data-active='true'])) {
+  filter: brightness(0.7) saturate(0.82);
+}
+
+.recap-hand-cover {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  transition: transform 420ms cubic-bezier(0.2, 0.75, 0.25, 1);
 }
 
-.recap-feature-tag {
+.recap-hand-card:is(:hover, :focus-visible, [data-active='true'], :active) .recap-hand-cover {
+  transform: scale(1.04);
+}
+
+.recap-hand-card .recap-cover-fallback {
+  font-size: 24px;
+}
+
+.recap-hand-shade {
   position: absolute;
-  top: 8px;
-  left: 8px;
-  padding: 5px 8px;
-  border-radius: 6px;
-  background: var(--recap-lime);
-  color: #10120d;
-  font-size: 9px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(8, 10, 13, 0) 30%, rgba(8, 10, 13, 0.36) 55%, rgba(8, 10, 13, 0.94) 100%);
+  pointer-events: none;
 }
 
-.recap-feature-info {
+.recap-hand-meta {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 11px 11px 10px;
+  pointer-events: none;
+}
+
+.recap-hand-name {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 0;
+  color: var(--ui-text);
+  font-family: var(--font-dm-serif), serif;
+  font-size: 15px;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  line-height: 1.08;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.55);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.recap-hand-metrics {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 6px;
+  padding-top: 7px;
+  border-top: 1px solid color-mix(in srgb, var(--ui-text) 18%, transparent);
+}
+
+.recap-hand-metric {
   min-width: 0;
 }
 
-.recap-feature-eyebrow {
-  margin: 0 0 8px;
-  color: var(--ui-muted);
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.13em;
+.recap-hand-metric > span {
+  display: block;
+  margin: 0;
+  color: color-mix(in srgb, var(--ui-text) 64%, transparent);
+  font-size: 7.5px;
+  font-weight: 800;
+  letter-spacing: 0.11em;
+  line-height: 1;
   text-transform: uppercase;
 }
 
-.recap-feature-info h2 {
-  margin: 0;
-  font-family: var(--font-dm-serif), serif;
-  font-size: clamp(23px, 2.3vw, 32px);
-  font-weight: 400;
-  letter-spacing: -0.02em;
-  line-height: 1.06;
-  text-wrap: balance;
-}
-
-.recap-feature-dev {
-  margin: 8px 0 0;
-  color: var(--ui-muted);
-  font-size: 12px;
-  line-height: 1.4;
-}
-
-.recap-feature-numbers {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  margin-top: 16px;
-  padding-top: 14px;
-  border-top: 1px solid var(--ui-line);
-}
-
-.recap-feature-numbers strong {
+.recap-hand-metric strong {
   display: block;
-  overflow: hidden;
+  margin-top: 4px;
   color: var(--ui-text);
-  font-size: 20px;
+  font-size: 12px;
   font-weight: 750;
-  letter-spacing: -0.03em;
-  line-height: 1.1;
-  text-overflow: ellipsis;
+  letter-spacing: -0.01em;
+  line-height: 1.05;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 
-.recap-feature-numbers span {
-  display: block;
-  margin-top: 4px;
-  color: var(--ui-muted);
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+.recap-hand-metric.is-score {
+  text-align: right;
+}
+
+.recap-hand-metric.is-score strong {
+  color: var(--recap-lime);
+  font-family: var(--font-dm-serif), serif;
+  font-size: 24px;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  line-height: 0.8;
 }
 
 .recap-stats {
@@ -2607,6 +2687,11 @@ body {
   font-size: 10px;
   font-weight: 700;
   white-space: nowrap;
+}
+
+.recap-card-badge.is-accent {
+  border-color: color-mix(in srgb, var(--recap-lime) 34%, transparent);
+  color: var(--recap-lime);
 }
 
 .recap-cover-fallback {
@@ -3620,6 +3705,11 @@ body {
   line-height: 1.35;
 }
 
+.recap-month-overview-subnote {
+  display: block;
+  margin-top: 1px;
+}
+
 .recap-month-stat {
   display: flex;
   width: 100%;
@@ -4089,8 +4179,9 @@ body {
     padding-top: 14px;
   }
 
-  .recap-hero-feature {
-    width: min(100%, 460px);
+  .recap-hero-hand {
+    --card-w: clamp(132px, 29vw, 166px);
+    width: min(100%, 480px);
     justify-self: start;
   }
 
@@ -4231,18 +4322,55 @@ body {
     font-size: 148px;
   }
 
-  .recap-hero-feature {
-    grid-template-columns: 110px minmax(0, 1fr);
-    gap: 13px;
-    padding: 12px;
+  .recap-hero-hand {
+    --card-w: clamp(99px, 31vw, 136px);
+    --card-overlap: -0.63;
+    --tilt-step: 4.5deg;
+    width: 100%;
+    max-width: 400px;
+    justify-self: center;
   }
 
-  .recap-feature-numbers {
-    gap: 6px;
+  .recap-hand-head {
+    padding: 0 2px;
   }
 
-  .recap-feature-numbers strong {
-    font-size: 16px;
+  .recap-hand-hint {
+    font-size: 9px;
+    letter-spacing: 0;
+  }
+
+  .recap-hand-deck {
+    padding: 28px 0 10px;
+  }
+
+  .recap-hand-card:is(:hover, :focus-visible, [data-active='true'], :active) {
+    transform: translateY(-10px) rotate(0deg) scale(1.07);
+  }
+
+  .recap-hand-meta {
+    gap: 5px;
+    padding: 8px 8px 7px;
+  }
+
+  .recap-hand-name {
+    font-size: 12.5px;
+  }
+
+  .recap-hand-metrics {
+    padding-top: 5px;
+  }
+
+  .recap-hand-metric > span {
+    font-size: 6.5px;
+  }
+
+  .recap-hand-metric strong {
+    font-size: 10.5px;
+  }
+
+  .recap-hand-metric.is-score strong {
+    font-size: 20px;
   }
 
   .recap-section {
