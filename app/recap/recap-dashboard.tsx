@@ -68,6 +68,7 @@ type MonthRect = {
   color: string
   minutes: number
   share: number
+  game: RecapGame | null
   games: { id: string; name: string; minutes: number }[]
 }
 
@@ -441,6 +442,7 @@ function DeveloperCard({
 }
 
 const STACK_TIP_HALF_WIDTH = 105
+const STACK_TIP_COVER_HALF_WIDTH = 70
 
 type StackHover = {
   key: string
@@ -465,7 +467,10 @@ function MonthStackChart({ columns, ariaLabel }: { columns: MonthColumn[]; ariaL
     if (bounds.width <= 0 || bounds.height <= 0) return
 
     const centerX = tile.left + tile.width / 2 - bounds.left
-    const tipHalf = Math.min(STACK_TIP_HALF_WIDTH, Math.max(bounds.width / 2 - 8, 0))
+    const tipHalf = Math.min(
+      rect.kind === 'game' ? STACK_TIP_COVER_HALF_WIDTH : STACK_TIP_HALF_WIDTH,
+      Math.max(bounds.width / 2 - 8, 0),
+    )
     const leftPx = Math.min(Math.max(centerX, tipHalf + 4), Math.max(bounds.width - tipHalf - 4, tipHalf + 4))
     const centerY = ((tile.top + tile.height / 2 - bounds.top) / bounds.height) * 100
 
@@ -546,17 +551,21 @@ function MonthStackChart({ columns, ariaLabel }: { columns: MonthColumn[]; ariaL
         <div
           id={tooltipId}
           role="tooltip"
-          className={`recap-treemap-tip ${hovered.below ? 'is-below' : 'is-above'}`}
+          className={`recap-treemap-tip${hovered.rect.kind === 'game' ? ' is-cover' : ''} ${
+            hovered.below ? 'is-below' : 'is-above'
+          }`}
           style={{ left: `${hovered.left}%`, top: `${hovered.top}%` }}
         >
-          {hovered.rect.kind === 'game' ? (
-            <>
-              <p className="recap-treemap-tip-title">{hovered.rect.name}</p>
-              <p className="recap-treemap-tip-line">
-                <strong>{formatHours(hovered.rect.minutes)} hours</strong> · {hovered.rect.share.toFixed(0)}% of{' '}
+          {hovered.rect.kind === 'game' && hovered.rect.game ? (
+            <div className="recap-month-tip-media">
+              <GameCover game={hovered.rect.game} className="recap-month-tip-cover" />
+              <span className="recap-month-tip-shade" aria-hidden="true" />
+              <span className="recap-month-tip-playtime">{formatHours(hovered.rect.minutes)}h</span>
+              <span className="recap-month-tip-share">
+                {hovered.rect.share > 0 && hovered.rect.share < 1 ? '<1' : Math.round(hovered.rect.share)}% of{' '}
                 {hovered.column.name}
-              </p>
-            </>
+              </span>
+            </div>
           ) : (
             <>
               <p className="recap-treemap-tip-title">{hovered.column.name} · Other</p>
@@ -1057,6 +1066,7 @@ export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboa
           color: MONTH_RECT_COLORS[index % MONTH_RECT_COLORS.length],
           minutes: game.playtimeMinutes,
           share: total > 0 ? (game.playtimeMinutes / total) * 100 : 0,
+          game,
           games: [],
         }))
         const restMinutes = restGames.reduce((sum, game) => sum + game.playtimeMinutes, 0)
@@ -1068,6 +1078,7 @@ export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboa
             color: MONTH_OTHER_COLOR,
             minutes: restMinutes,
             share: total > 0 ? (restMinutes / total) * 100 : 0,
+            game: null,
             games: restGames.map((game) => ({ id: game.id, name: game.name, minutes: game.playtimeMinutes })),
           })
         }
@@ -1222,11 +1233,6 @@ export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboa
               </div>
 
               <aside className="recap-hero-hand" aria-label="Your highest-rated games">
-                <div className="recap-hand-head">
-                  <p className="recap-hand-hint" aria-hidden="true">
-                    Hover or tap a card to bring it forward
-                  </p>
-                </div>
                 <ol className="recap-hand-deck" onMouseLeave={() => setActiveHandCard(null)}>
                   {(HERO_HAND_SLOTS[heroTopGames.length] ?? heroTopGames.map((_, index) => index)).map(
                     (gameIndex, slotIndex) => {
@@ -1333,9 +1339,7 @@ export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboa
                     </p>
                   </div>
                   <span className="recap-card-badge is-accent">
-                    {releasedSameYear === 0
-                      ? `None released in ${RECAP_YEAR}`
-                      : `${releasedSameYear} released in ${RECAP_YEAR}`}
+                    {`${releasedSameYear}/${summary.gameCount} released in ${RECAP_YEAR}`}
                   </span>
                 </div>
                 <ReleaseEraChart data={eraData} totalGames={summary.gameCount} />
