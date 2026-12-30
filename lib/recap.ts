@@ -240,9 +240,12 @@ export function getYearGames(games: RecapGame[], year = RECAP_YEAR) {
   return games.filter((game) => game.addedYear === year)
 }
 
+export function formatNumber(value: number) {
+  return Number.isInteger(value) ? value.toLocaleString('en-US') : value.toLocaleString('en-US', { maximumFractionDigits: 1 })
+}
+
 export function formatHours(minutes: number) {
-  const hours = minutes / 60
-  return Number.isInteger(hours) ? hours.toLocaleString('en-US') : hours.toLocaleString('en-US', { maximumFractionDigits: 1 })
+  return formatNumber(minutes / 60)
 }
 
 export function getTopRatedGames(games: RecapGame[], limit?: number) {

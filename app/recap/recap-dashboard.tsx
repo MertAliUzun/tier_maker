@@ -26,6 +26,7 @@ import {
 } from 'recharts'
 import {
   formatHours,
+  formatNumber,
   getDeveloperBreakdown,
   getGenreBreakdown,
   getMonthlyBreakdown,
@@ -485,9 +486,7 @@ function MonthStatCell({
         <span className="recap-month-overview-value">{isPlaytime ? `${formatHours(month.minutes)}h` : average}</span>
         <span className="recap-month-overview-note">
           {isPlaytime
-            ? gameCount === 1
-              ? '1 game beaten'
-              : `${gameCount} games beaten`
+            ? `${gameCount === 1 ? '1 game' : `${gameCount} games`} beaten · ${formatHours(month.minutes / 30)} hrs/day`
             : month.ratedCount === 1
               ? '1 rated game'
               : `${month.ratedCount} rated games`}
@@ -829,6 +828,9 @@ export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboa
   const featureGame = mostPlayed[0]
   const topGenre = genreBreakdown[0]
   const topPlatform = platforms[0]
+  const totalHours = summary.totalMinutes / 60
+  const dailyPlaytimeHours = totalHours / 365
+  const straightThroughDays = totalHours / 24
 
   const genreData = useMemo(() => {
     const top = genreBreakdown.slice(0, 6)
@@ -1004,7 +1006,9 @@ export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboa
                 </h1>
                 <p className="recap-lede">
                   {gameCountLabel(summary.gameCount)} added and {formatHours(summary.totalMinutes)} hours logged in{' '}
-                  {RECAP_YEAR}. Here is the year, sorted by the scores you gave and the time you actually spent.
+                  {RECAP_YEAR}. Here is the year, sorted by the scores you gave and the time you actually spent. To fit
+                  it all in, that&apos;s {formatNumber(dailyPlaytimeHours)} hours a day — or{' '}
+                  {formatNumber(straightThroughDays)} days straight without sleep.
                 </p>
                 <div className="recap-hero-actions">
                   <ImportCsvButton onFileChange={handleCsvUpload} />
