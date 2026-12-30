@@ -2371,11 +2371,11 @@ body {
 }
 
 .recap-hero-hand {
-  --card-w: clamp(128px, 14vw, 152px);
   --card-overlap: -0.6;
-  --tilt-step: 5.5deg;
+  --tilt-step: 5deg;
+  container-type: inline-size;
   display: flex;
-  width: min(100%, 520px);
+  width: min(100%, 560px);
   min-width: 0;
   flex-direction: column;
   justify-self: end;
@@ -2384,18 +2384,9 @@ body {
 .recap-hand-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 12px;
   padding: 0 6px;
-}
-
-.recap-hand-kicker {
-  margin: 0;
-  color: var(--recap-lime);
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.17em;
-  text-transform: uppercase;
 }
 
 .recap-hand-hint {
@@ -2408,6 +2399,7 @@ body {
 }
 
 .recap-hand-deck {
+  --card-w: min(176px, calc(100cqw / 3.05));
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -2496,21 +2488,6 @@ body {
   gap: 7px;
   padding: 11px 11px 10px;
   pointer-events: none;
-}
-
-.recap-hand-name {
-  display: -webkit-box;
-  overflow: hidden;
-  margin: 0;
-  color: var(--ui-text);
-  font-family: var(--font-dm-serif), serif;
-  font-size: 15px;
-  font-weight: 400;
-  letter-spacing: -0.01em;
-  line-height: 1.08;
-  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.55);
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
 }
 
 .recap-hand-metrics {
@@ -3008,6 +2985,195 @@ body {
 .recap-genre-hours strong {
   color: var(--ui-text);
   font-weight: 700;
+}
+
+.recap-era-layout {
+  position: relative;
+  display: grid;
+  grid-template-columns: 220px minmax(0, 420px);
+  align-items: center;
+  justify-content: center;
+  gap: clamp(20px, 4vw, 52px);
+  padding: 8px 0 6px;
+}
+
+.recap-era-donut {
+  position: relative;
+  width: 220px;
+  height: 220px;
+  margin-inline: auto;
+}
+
+.recap-era-donut .recap-donut-center strong {
+  font-size: 32px;
+}
+
+.recap-era-legend {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recap-era-row {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 13px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: default;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+
+.recap-era-row:is(:hover, .is-active) {
+  border-color: var(--ui-line);
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.recap-era-row:focus-visible {
+  border-color: var(--ui-line);
+  outline: 2px solid var(--recap-lime);
+  outline-offset: 2px;
+}
+
+.recap-era-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.recap-era-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.recap-era-copy strong {
+  color: var(--ui-text);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+
+.recap-era-copy span {
+  overflow: hidden;
+  color: var(--ui-muted);
+  font-size: 11px;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recap-era-share {
+  color: var(--ui-text);
+  font-family: var(--font-dm-serif), serif;
+  font-size: 26px;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  line-height: 0.9;
+  font-variant-numeric: tabular-nums;
+}
+
+.recap-era-tip {
+  position: absolute;
+  z-index: 30;
+  padding: 11px 12px;
+  border: 1px solid var(--ui-line);
+  border-radius: 12px;
+  background: #1c1f26;
+  color: var(--ui-text);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  transform: translateY(-50%);
+  animation: recapTipIn 140ms ease both;
+}
+
+.recap-era-tip-title {
+  margin: 0;
+  color: var(--ui-text);
+  font-size: 11px;
+  font-weight: 750;
+  line-height: 1.3;
+}
+
+.recap-era-tip-line {
+  margin: 4px 0 0;
+  color: var(--ui-muted);
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.recap-era-tip-line strong {
+  color: var(--recap-lime);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.recap-era-tip-games {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 9px 0 0;
+  padding: 8px 0 0;
+  border-top: 1px dashed rgba(255, 255, 255, 0.1);
+  list-style: none;
+}
+
+.recap-era-tip-games li {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  color: var(--ui-muted);
+  font-size: 10.5px;
+  line-height: 1.3;
+}
+
+.recap-era-tip-cover {
+  display: block;
+  width: 18px;
+  height: 24px;
+  border-radius: 3px;
+  object-fit: cover;
+  background: #20242a;
+}
+
+.recap-era-tip-games .recap-cover-fallback {
+  display: grid;
+  place-items: center;
+  font-size: 7px;
+}
+
+.recap-era-tip-games li span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recap-era-tip-games li strong {
+  color: var(--ui-text);
+  font-weight: 700;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.recap-era-tip-more {
+  margin: 8px 0 0;
+  color: var(--ui-muted);
+  font-size: 10px;
+  line-height: 1.35;
 }
 
 .recap-dev-grid {
@@ -4180,8 +4346,7 @@ body {
   }
 
   .recap-hero-hand {
-    --card-w: clamp(132px, 29vw, 166px);
-    width: min(100%, 480px);
+    width: min(100%, 540px);
     justify-self: start;
   }
 
@@ -4221,6 +4386,21 @@ body {
 @media (max-width: 720px) {
   .recap-fav-list {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .recap-era-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .recap-era-donut {
+    width: 196px;
+    height: 196px;
+  }
+
+  .recap-era-legend {
+    max-width: 440px;
+    margin-inline: auto;
   }
 
   .recap-dev-grid {
@@ -4323,8 +4503,7 @@ body {
   }
 
   .recap-hero-hand {
-    --card-w: clamp(99px, 31vw, 136px);
-    --card-overlap: -0.63;
+    --card-overlap: -0.64;
     --tilt-step: 4.5deg;
     width: 100%;
     max-width: 400px;
@@ -4341,6 +4520,7 @@ body {
   }
 
   .recap-hand-deck {
+    --card-w: min(132px, calc(100cqw / 3.1));
     padding: 28px 0 10px;
   }
 
@@ -4351,10 +4531,6 @@ body {
   .recap-hand-meta {
     gap: 5px;
     padding: 8px 8px 7px;
-  }
-
-  .recap-hand-name {
-    font-size: 12.5px;
   }
 
   .recap-hand-metrics {

@@ -415,6 +415,52 @@ export function getMonthSpotlights(months: ReturnType<typeof getMonthlyBreakdown
   })
 }
 
+export const RECENT_RELEASE_WINDOW_YEARS = 7
+
+export type ReleaseEraId = 'this-year' | 'recent' | 'older' | 'unknown'
+
+export type ReleaseEraBucket = {
+  id: ReleaseEraId
+  gameCount: number
+  minutes: number
+  games: RecapGame[]
+}
+
+export function getReleaseEraBreakdown(games: RecapGame[], year = RECAP_YEAR): ReleaseEraBucket[] {
+  const buckets: Record<ReleaseEraId, ReleaseEraBucket> = {
+    'this-year': { id: 'this-year', gameCount: 0, minutes: 0, games: [] },
+    recent: { id: 'recent', gameCount: 0, minutes: 0, games: [] },
+    older: { id: 'older', gameCount: 0, minutes: 0, games: [] },
+    unknown: { id: 'unknown', gameCount: 0, minutes: 0, games: [] },
+  }
+
+  for (const game of games) {
+    const releaseYear = game.releaseDate ? Number(game.releaseDate.slice(0, 4)) : Number.NaN
+    const id: ReleaseEraId = Number.isNaN(releaseYear)
+      ? 'unknown'
+      : releaseYear >= year
+        ? 'this-year'
+        : releaseYear >= year - RECENT_RELEASE_WINDOW_YEARS
+          ? 'recent'
+          : 'older'
+    const bucket = buckets[id]
+    bucket.gameCount += 1
+    bucket.minutes += game.playtimeMinutes
+    bucket.games.push(game)
+  }
+
+  for (const bucket of Object.values(buckets)) {
+    bucket.games.sort(
+      (first, second) =>
+        second.playtimeMinutes - first.playtimeMinutes ||
+        second.userRating - first.userRating ||
+        first.name.localeCompare(second.name),
+    )
+  }
+
+  return (['this-year', 'recent', 'older', 'unknown'] as const).map((id) => buckets[id]).filter((bucket) => bucket.gameCount > 0)
+}
+
 export function getPlatformBreakdown(games: RecapGame[]) {
   const totals = new Map<string, number>()
   for (const game of games) {
