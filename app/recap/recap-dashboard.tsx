@@ -26,6 +26,7 @@ import {
 } from 'recharts'
 import {
   formatHours,
+  formatNumber,
   getDeveloperBreakdown,
   getGenreBreakdown,
   getMonthlyBreakdown,
@@ -33,16 +34,20 @@ import {
   getMonthSpotlights,
   getPlatformBreakdown,
   getRecapSummary,
+  getReleaseEraBreakdown,
   getTopRatedGames,
   getYearGames,
   MONTH_NAMES,
   RECAP_YEAR,
+  RECENT_RELEASE_WINDOW_YEARS,
   RecapCsvError,
   parseRecapCsv,
   type DeveloperEntry,
   type GenreSlice,
   type MonthSpotlight,
   type RecapGame,
+  type ReleaseEraBucket,
+  type ReleaseEraId,
 } from '../../lib/recap'
 
 const DEFAULT_SOURCE = 'data/games.csv'
@@ -63,6 +68,7 @@ type MonthRect = {
   color: string
   minutes: number
   share: number
+  game: RecapGame | null
   games: { id: string; name: string; minutes: number }[]
 }
 
@@ -199,6 +205,161 @@ function GenreTooltip({ active, payload }: ChartTooltipProps) {
   )
 }
 
+const ERA_COLORS: Record<ReleaseEraId, string> = {
+  'this-year': '#d7f35f',
+  recent: '#78a9f2',
+  older: '#55606f',
+  unknown: '#363c46',
+}
+
+const ERA_LABELS: Record<ReleaseEraId, { name: string; range: string }> = {
+  'this-year': { name: 'This year', range: `Released in ${RECAP_YEAR}` },
+  recent: { name: 'Last 7 years', range: `${RECAP_YEAR - RECENT_RELEASE_WINDOW_YEARS}–${RECAP_YEAR - 1}` },
+  older: { name: 'Older games', range: `${RECAP_YEAR - RECENT_RELEASE_WINDOW_YEARS - 1} or earlier` },
+  unknown: { name: 'No release date', range: 'Missing from the CSV' },
+}
+
+type EraChartSlice = ReleaseEraBucket & {
+  name: string
+  range: string
+  color: string
+  share: number
+  hours: string
+}
+
+const ERA_TIP_WIDTH = 244
+const ERA_TIP_HALF_HEIGHT = 118
+const ERA_TIP_MAX_GAMES = 5
+
+function ReleaseEraChart({ data, totalGames }: { data: EraChartSlice[]; totalGames: number }) {
+  const layoutRef = useRef<HTMLDivElement>(null)
+  const tipId = useId()
+  const [hover, setHover] = useState<{ id: ReleaseEraId; left: number; top: number; width: number } | null>(null)
+  const active = hover ? data.find((slice) => slice.id === hover.id) ?? null : null
+
+  function placeTip(id: ReleaseEraId, clientX: number, clientY: number) {
+    const layout = layoutRef.current
+    if (!layout) return
+    const bounds = layout.getBoundingClientRect()
+    if (bounds.width <= 0 || bounds.height <= 0) return
+    const width = Math.min(ERA_TIP_WIDTH, bounds.width)
+    const left = Math.min(Math.max(clientX - bounds.left + 16, 0), Math.max(bounds.width - width, 0))
+    const top = Math.min(
+      Math.max(clientY - bounds.top, ERA_TIP_HALF_HEIGHT),
+      Math.max(bounds.height - ERA_TIP_HALF_HEIGHT, ERA_TIP_HALF_HEIGHT),
+    )
+    setHover({ id, left, top, width })
+  }
+
+  function placeTipOnElement(id: ReleaseEraId, element: HTMLElement) {
+    const rect = element.getBoundingClientRect()
+    placeTip(id, rect.left + rect.width * 0.6, rect.top + rect.height / 2)
+  }
+
+  return (
+    <div ref={layoutRef} className="recap-era-layout" onMouseLeave={() => setHover(null)}>
+      <div className="recap-era-donut">
+        <div
+          className="recap-donut-chart"
+          role="img"
+          aria-label={`Donut chart of when your games were released: ${data
+            .map((slice) => `${slice.name}, ${slice.share.toFixed(0)} percent, ${gameCountLabel(slice.gameCount)}`)
+            .join('; ')}`}
+        >
+          <ResponsiveContainer width="100%" height="100%">
+            <PieChart>
+              <Pie
+                data={data}
+                dataKey="gameCount"
+                nameKey="name"
+                innerRadius="68%"
+                outerRadius="92%"
+                paddingAngle={3}
+                cornerRadius={6}
+                stroke="#17191f"
+                strokeWidth={2}
+                isAnimationActive={false}
+                onMouseEnter={(_, index, event) => {
+                  const slice = data[index]
+                  if (slice) placeTip(slice.id, event.clientX, event.clientY)
+                }}
+                onMouseLeave={() => setHover(null)}
+              >
+                {data.map((slice) => (
+                  <Cell key={slice.id} fill={slice.color} fillOpacity={active && active.id !== slice.id ? 0.3 : 1} />
+                ))}
+              </Pie>
+            </PieChart>
+          </ResponsiveContainer>
+        </div>
+        <div className="recap-donut-center" aria-hidden="true">
+          <strong>{active ? `${active.share.toFixed(0)}%` : totalGames}</strong>
+          <span>{active ? active.name : 'games added'}</span>
+        </div>
+      </div>
+
+      <ul className="recap-era-legend">
+        {data.map((slice) => {
+          const isActive = active?.id === slice.id
+          return (
+            <li key={slice.id}>
+              <button
+                type="button"
+                className={`recap-era-row${isActive ? ' is-active' : ''}`}
+                aria-describedby={isActive ? tipId : undefined}
+                onMouseEnter={(event) => placeTip(slice.id, event.clientX, event.clientY)}
+                onMouseLeave={() => setHover((current) => (current?.id === slice.id ? null : current))}
+                onFocus={(event) => placeTipOnElement(slice.id, event.currentTarget)}
+                onBlur={() => setHover((current) => (current?.id === slice.id ? null : current))}
+                onClick={(event) => placeTipOnElement(slice.id, event.currentTarget)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape') setHover(null)
+                }}
+              >
+                <span className="recap-era-dot" style={{ backgroundColor: slice.color }} aria-hidden="true" />
+                <span className="recap-era-copy">
+                  <strong>{slice.name}</strong>
+                  <span>
+                    {slice.range} · {gameCountLabel(slice.gameCount)}
+                  </span>
+                </span>
+                <span className="recap-era-share">{slice.share.toFixed(0)}%</span>
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+
+      {hover && active ? (
+        <div
+          id={tipId}
+          role="tooltip"
+          className="recap-era-tip"
+          style={{ left: hover.left, top: hover.top, width: hover.width }}
+        >
+          <p className="recap-era-tip-title">{active.name}</p>
+          <p className="recap-era-tip-line">
+            <strong>{active.share.toFixed(0)}%</strong> of your {RECAP_YEAR} games · {gameCountLabel(active.gameCount)}
+          </p>
+          <p className="recap-era-tip-line">{active.hours} hours logged in this group</p>
+          <ul className="recap-era-tip-games">
+            {active.games.slice(0, ERA_TIP_MAX_GAMES).map((game) => (
+              <li key={game.id}>
+                <GameCover game={game} className="recap-era-tip-cover" />
+                <span>{game.name}</span>
+                <strong>{formatHours(game.playtimeMinutes)}h</strong>
+              </li>
+            ))}
+          </ul>
+          {active.gameCount > ERA_TIP_MAX_GAMES ? (
+            <p className="recap-era-tip-more">+ {active.gameCount - ERA_TIP_MAX_GAMES} more in this group</p>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
 function DeveloperCard({
   developer,
   maxGames,
@@ -281,6 +442,7 @@ function DeveloperCard({
 }
 
 const STACK_TIP_HALF_WIDTH = 105
+const STACK_TIP_COVER_HALF_WIDTH = 70
 
 type StackHover = {
   key: string
@@ -305,7 +467,10 @@ function MonthStackChart({ columns, ariaLabel }: { columns: MonthColumn[]; ariaL
     if (bounds.width <= 0 || bounds.height <= 0) return
 
     const centerX = tile.left + tile.width / 2 - bounds.left
-    const tipHalf = Math.min(STACK_TIP_HALF_WIDTH, Math.max(bounds.width / 2 - 8, 0))
+    const tipHalf = Math.min(
+      rect.kind === 'game' ? STACK_TIP_COVER_HALF_WIDTH : STACK_TIP_HALF_WIDTH,
+      Math.max(bounds.width / 2 - 8, 0),
+    )
     const leftPx = Math.min(Math.max(centerX, tipHalf + 4), Math.max(bounds.width - tipHalf - 4, tipHalf + 4))
     const centerY = ((tile.top + tile.height / 2 - bounds.top) / bounds.height) * 100
 
@@ -386,17 +551,21 @@ function MonthStackChart({ columns, ariaLabel }: { columns: MonthColumn[]; ariaL
         <div
           id={tooltipId}
           role="tooltip"
-          className={`recap-treemap-tip ${hovered.below ? 'is-below' : 'is-above'}`}
+          className={`recap-treemap-tip${hovered.rect.kind === 'game' ? ' is-cover' : ''} ${
+            hovered.below ? 'is-below' : 'is-above'
+          }`}
           style={{ left: `${hovered.left}%`, top: `${hovered.top}%` }}
         >
-          {hovered.rect.kind === 'game' ? (
-            <>
-              <p className="recap-treemap-tip-title">{hovered.rect.name}</p>
-              <p className="recap-treemap-tip-line">
-                <strong>{formatHours(hovered.rect.minutes)} hours</strong> · {hovered.rect.share.toFixed(0)}% of{' '}
+          {hovered.rect.kind === 'game' && hovered.rect.game ? (
+            <div className="recap-month-tip-media">
+              <GameCover game={hovered.rect.game} className="recap-month-tip-cover" />
+              <span className="recap-month-tip-shade" aria-hidden="true" />
+              <span className="recap-month-tip-playtime">{formatHours(hovered.rect.minutes)}h</span>
+              <span className="recap-month-tip-share">
+                {hovered.rect.share > 0 && hovered.rect.share < 1 ? '<1' : Math.round(hovered.rect.share)}% of{' '}
                 {hovered.column.name}
-              </p>
-            </>
+              </span>
+            </div>
           ) : (
             <>
               <p className="recap-treemap-tip-title">{hovered.column.name} · Other</p>
@@ -484,13 +653,16 @@ function MonthStatCell({
         <span className="recap-month-overview-label">{isPlaytime ? 'Playtime' : 'Average score'}</span>
         <span className="recap-month-overview-value">{isPlaytime ? `${formatHours(month.minutes)}h` : average}</span>
         <span className="recap-month-overview-note">
-          {isPlaytime
-            ? gameCount === 1
-              ? '1 game beaten'
-              : `${gameCount} games beaten`
-            : month.ratedCount === 1
-              ? '1 rated game'
-              : `${month.ratedCount} rated games`}
+          {isPlaytime ? (
+            <>
+              {gameCount === 1 ? '1 game' : `${gameCount} games`} beaten
+              <span className="recap-month-overview-subnote">{formatHours(month.minutes / 30)} hrs/day</span>
+            </>
+          ) : month.ratedCount === 1 ? (
+            '1 rated game'
+          ) : (
+            `${month.ratedCount} rated games`
+          )}
         </span>
       </button>
       <div id={popoverId} role="tooltip" className="recap-month-stat-popover">
@@ -519,6 +691,15 @@ function MonthStatCell({
 }
 
 const SCORECARD_PAGE_SIZE = 10
+
+const HERO_HAND_SLOTS: Record<number, number[]> = {
+  1: [0],
+  2: [0, 1],
+  3: [1, 0, 2],
+  4: [2, 0, 1, 3],
+  5: [3, 2, 0, 1, 4],
+  6: [4, 2, 0, 1, 3, 5],
+}
 
 function Scorecard({ games }: { games: RecapGame[] }) {
   const [page, setPage] = useState(0)
@@ -813,22 +994,43 @@ export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboa
   const [games, setGames] = useState(initialGames)
   const [source, setSource] = useState(DEFAULT_SOURCE)
   const [importError, setImportError] = useState(initialError)
+  const [activeHandCard, setActiveHandCard] = useState<number | null>(null)
 
   const yearGames = useMemo(() => getYearGames(games), [games])
-  const excludedCount = games.length - yearGames.length
 
   const summary = useMemo(() => getRecapSummary(yearGames), [yearGames])
   const topRated = useMemo(() => getTopRatedGames(yearGames), [yearGames])
+  const heroTopGames = topRated.slice(0, 6)
   const mostPlayed = useMemo(() => getMostPlayedGames(yearGames, 10), [yearGames])
   const genreBreakdown = useMemo(() => getGenreBreakdown(yearGames), [yearGames])
+  const releasedSameYear = useMemo(
+    () =>
+      yearGames.filter(
+        (game) => game.releaseDate !== null && Number(game.releaseDate.slice(0, 4)) === game.addedYear,
+      ).length,
+    [yearGames],
+  )
+  const eraData = useMemo<EraChartSlice[]>(() => {
+    const buckets = getReleaseEraBreakdown(yearGames)
+    const total = buckets.reduce((sum, bucket) => sum + bucket.gameCount, 0) || 1
+    return buckets.map((bucket) => ({
+      ...bucket,
+      ...ERA_LABELS[bucket.id],
+      color: ERA_COLORS[bucket.id],
+      share: (bucket.gameCount / total) * 100,
+      hours: formatHours(bucket.minutes),
+    }))
+  }, [yearGames])
   const developerBreakdown = useMemo(() => getDeveloperBreakdown(yearGames), [yearGames])
   const months = useMemo(() => getMonthlyBreakdown(yearGames), [yearGames])
   const monthSpotlights = useMemo(() => getMonthSpotlights(months), [months])
   const platforms = useMemo(() => getPlatformBreakdown(yearGames), [yearGames])
 
-  const featureGame = mostPlayed[0]
   const topGenre = genreBreakdown[0]
   const topPlatform = platforms[0]
+  const totalHours = summary.totalMinutes / 60
+  const dailyPlaytimeHours = totalHours / 365
+  const straightThroughDays = totalHours / 24
 
   const genreData = useMemo(() => {
     const top = genreBreakdown.slice(0, 6)
@@ -864,6 +1066,7 @@ export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboa
           color: MONTH_RECT_COLORS[index % MONTH_RECT_COLORS.length],
           minutes: game.playtimeMinutes,
           share: total > 0 ? (game.playtimeMinutes / total) * 100 : 0,
+          game,
           games: [],
         }))
         const restMinutes = restGames.reduce((sum, game) => sum + game.playtimeMinutes, 0)
@@ -875,6 +1078,7 @@ export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboa
             color: MONTH_OTHER_COLOR,
             minutes: restMinutes,
             share: total > 0 ? (restMinutes / total) * 100 : 0,
+            game: null,
             games: restGames.map((game) => ({ id: game.id, name: game.name, minutes: game.playtimeMinutes })),
           })
         }
@@ -965,7 +1169,7 @@ export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboa
       </header>
 
       <div className="workspace recap-workspace">
-        {yearGames.length === 0 || !featureGame ? (
+        {yearGames.length === 0 || heroTopGames.length === 0 ? (
           <section className="recap-empty">
             <p className="recap-kicker">Nothing to recap yet</p>
             <h1>No {RECAP_YEAR} games found.</h1>
@@ -1004,7 +1208,12 @@ export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboa
                 </h1>
                 <p className="recap-lede">
                   {gameCountLabel(summary.gameCount)} added and {formatHours(summary.totalMinutes)} hours logged in{' '}
-                  {RECAP_YEAR}. Here is the year, sorted by the scores you gave and the time you actually spent.
+                  {RECAP_YEAR}.{' '}
+                  {releasedSameYear === 0
+                    ? `None of them were released in ${RECAP_YEAR}.`
+                    : `${releasedSameYear} of them ${releasedSameYear === 1 ? 'was' : 'were'} released in ${RECAP_YEAR} — the same year ${releasedSameYear === 1 ? 'it was' : 'they were'} logged.`}{' '}
+                  To fit it all in, that&apos;s {formatNumber(dailyPlaytimeHours)} hours a day — or{' '}
+                  {formatNumber(straightThroughDays)} days straight without sleep.
                 </p>
                 <div className="recap-hero-actions">
                   <ImportCsvButton onFileChange={handleCsvUpload} />
@@ -1015,12 +1224,6 @@ export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboa
                     </button>
                   ) : null}
                 </div>
-                <p className="recap-source" aria-live="polite">
-                  {source} · {gameCountLabel(yearGames.length)} from {RECAP_YEAR}
-                  {excludedCount > 0
-                    ? ` · ${excludedCount} row${excludedCount === 1 ? '' : 's'} outside ${RECAP_YEAR} ignored`
-                    : ''}
-                </p>
                 {importError ? (
                   <p className="recap-import-error" role="alert">
                     <AlertCircle aria-hidden="true" />
@@ -1029,30 +1232,54 @@ export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboa
                 ) : null}
               </div>
 
-              <aside className="recap-hero-feature" aria-label="Most played game of the year">
-                <div className="recap-feature-poster">
-                  <GameCover key={featureGame.id} game={featureGame} className="recap-feature-cover" decorative={false} />
-                  <span className="recap-feature-tag">Most played</span>
-                </div>
-                <div className="recap-feature-info">
-                  <p className="recap-feature-eyebrow">Your year in one save file</p>
-                  <h2>{featureGame.name}</h2>
-                  <p className="recap-feature-dev">{featureGame.developers.join(' · ') || 'Unknown studio'}</p>
-                  <div className="recap-feature-numbers">
-                    <div>
-                      <strong>{formatHours(featureGame.playtimeMinutes)}</strong>
-                      <span>hours</span>
-                    </div>
-                    <div>
-                      <strong>{featureGame.userRating.toFixed(1)}</strong>
-                      <span>your score</span>
-                    </div>
-                    <div>
-                      <strong>{featureGame.platform}</strong>
-                      <span>platform</span>
-                    </div>
-                  </div>
-                </div>
+              <aside className="recap-hero-hand" aria-label="Your highest-rated games">
+                <ol className="recap-hand-deck" onMouseLeave={() => setActiveHandCard(null)}>
+                  {(HERO_HAND_SLOTS[heroTopGames.length] ?? heroTopGames.map((_, index) => index)).map(
+                    (gameIndex, slotIndex) => {
+                      const game = heroTopGames[gameIndex]
+                      if (!game) return null
+                      const slotOffset = slotIndex - (heroTopGames.length - 1) / 2
+                      const cardLift = Math.round(Math.abs(slotOffset) * 4.5)
+                      return (
+                        <li
+                          key={game.id}
+                          className="recap-hand-card"
+                          style={
+                            {
+                              '--rank': gameIndex,
+                              '--slot': slotOffset,
+                              '--shift-y': `${cardLift}px`,
+                            } as CSSProperties
+                          }
+                          tabIndex={0}
+                          data-active={activeHandCard === gameIndex ? 'true' : undefined}
+                          onClick={() =>
+                            setActiveHandCard((current) => (current === gameIndex ? null : gameIndex))
+                          }
+                        >
+                          <span className="sr-only">
+                            Rank {gameIndex + 1}: {game.name}, score {game.userRating.toFixed(1)} out of 10,{' '}
+                            {formatHours(game.playtimeMinutes)} hours played.
+                          </span>
+                          <GameCover game={game} className="recap-hand-cover" />
+                          <div className="recap-hand-shade" aria-hidden="true" />
+                          <div className="recap-hand-meta" aria-hidden="true">
+                            <div className="recap-hand-metrics">
+                              <div className="recap-hand-metric">
+                                <span>Playtime</span>
+                                <strong>{formatHours(game.playtimeMinutes)} hrs</strong>
+                              </div>
+                              <div className="recap-hand-metric is-score">
+                                <span>Score</span>
+                                <strong>{game.userRating.toFixed(1)}</strong>
+                              </div>
+                            </div>
+                          </div>
+                        </li>
+                      )
+                    },
+                  )}
+                </ol>
               </aside>
             </section>
 
@@ -1093,6 +1320,32 @@ export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboa
               <Scorecard games={topRated} />
             </section>
 
+            <section className="recap-section" aria-labelledby="recap-era-title">
+              <header className="recap-section-head">
+                <p className="recap-kicker">Release radar</p>
+                <h2 id="recap-era-title">Fresh drops, or a deep backlog?</h2>
+                <p>
+                  Every game you added in {RECAP_YEAR}, grouped by when it first came out: this year&apos;s releases, the
+                  last {RECENT_RELEASE_WINDOW_YEARS} years, and everything older. Hover a slice — or a row — to see the
+                  most-played games in that group.
+                </p>
+              </header>
+              <div className="recap-card recap-chart-card recap-era-card">
+                <div className="recap-card-head">
+                  <div>
+                    <h3>When your games were released</h3>
+                    <p>
+                      Share of the {gameCountLabel(summary.gameCount)} added in {RECAP_YEAR}
+                    </p>
+                  </div>
+                  <span className="recap-card-badge is-accent">
+                    {`${releasedSameYear}/${summary.gameCount} released in ${RECAP_YEAR}`}
+                  </span>
+                </div>
+                <ReleaseEraChart data={eraData} totalGames={summary.gameCount} />
+              </div>
+            </section>
+
             <div className="recap-split">
               <section className="recap-section" aria-labelledby="recap-hours-title">
                 <header className="recap-section-head">
@@ -1106,7 +1359,7 @@ export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboa
                       <h3>Hours by game</h3>
                       <p>Top {mostPlayed.length} games by playtime</p>
                     </div>
-                    <span className="recap-card-badge">{formatHours(summary.totalMinutes)} hrs total</span>
+                    <span className="recap-card-badge is-accent">{formatHours(summary.totalMinutes)} hrs total</span>
                   </div>
                   <div
                     className="recap-mp-chart"
@@ -1274,7 +1527,6 @@ export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboa
                 <div className="recap-card-head">
                   <div>
                     <h3>Playtime by month</h3>
-                    <p>Column height is total hours; each stacked block is a game&apos;s playtime</p>
                   </div>
                   <span className="recap-card-badge">{gameCountLabel(yearGames.length)}</span>
                 </div>

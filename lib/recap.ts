@@ -240,9 +240,12 @@ export function getYearGames(games: RecapGame[], year = RECAP_YEAR) {
   return games.filter((game) => game.addedYear === year)
 }
 
+export function formatNumber(value: number) {
+  return Number.isInteger(value) ? value.toLocaleString('en-US') : value.toLocaleString('en-US', { maximumFractionDigits: 1 })
+}
+
 export function formatHours(minutes: number) {
-  const hours = minutes / 60
-  return Number.isInteger(hours) ? hours.toLocaleString('en-US') : hours.toLocaleString('en-US', { maximumFractionDigits: 1 })
+  return formatNumber(minutes / 60)
 }
 
 export function getTopRatedGames(games: RecapGame[], limit?: number) {
@@ -410,6 +413,52 @@ export function getMonthSpotlights(months: ReturnType<typeof getMonthlyBreakdown
       lastBeatenOn: timeline[timeline.length - 1]?.addedOn ?? null,
     }
   })
+}
+
+export const RECENT_RELEASE_WINDOW_YEARS = 7
+
+export type ReleaseEraId = 'this-year' | 'recent' | 'older' | 'unknown'
+
+export type ReleaseEraBucket = {
+  id: ReleaseEraId
+  gameCount: number
+  minutes: number
+  games: RecapGame[]
+}
+
+export function getReleaseEraBreakdown(games: RecapGame[], year = RECAP_YEAR): ReleaseEraBucket[] {
+  const buckets: Record<ReleaseEraId, ReleaseEraBucket> = {
+    'this-year': { id: 'this-year', gameCount: 0, minutes: 0, games: [] },
+    recent: { id: 'recent', gameCount: 0, minutes: 0, games: [] },
+    older: { id: 'older', gameCount: 0, minutes: 0, games: [] },
+    unknown: { id: 'unknown', gameCount: 0, minutes: 0, games: [] },
+  }
+
+  for (const game of games) {
+    const releaseYear = game.releaseDate ? Number(game.releaseDate.slice(0, 4)) : Number.NaN
+    const id: ReleaseEraId = Number.isNaN(releaseYear)
+      ? 'unknown'
+      : releaseYear >= year
+        ? 'this-year'
+        : releaseYear >= year - RECENT_RELEASE_WINDOW_YEARS
+          ? 'recent'
+          : 'older'
+    const bucket = buckets[id]
+    bucket.gameCount += 1
+    bucket.minutes += game.playtimeMinutes
+    bucket.games.push(game)
+  }
+
+  for (const bucket of Object.values(buckets)) {
+    bucket.games.sort(
+      (first, second) =>
+        second.playtimeMinutes - first.playtimeMinutes ||
+        second.userRating - first.userRating ||
+        first.name.localeCompare(second.name),
+    )
+  }
+
+  return (['this-year', 'recent', 'older', 'unknown'] as const).map((id) => buckets[id]).filter((bucket) => bucket.gameCount > 0)
 }
 
 export function getPlatformBreakdown(games: RecapGame[]) {
