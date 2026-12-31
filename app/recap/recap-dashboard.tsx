@@ -1248,21 +1248,24 @@ export function RecapDashboard({
           </span>
           <span>tierly</span>
         </a>
-        <div className="recap-header-actions">
-          <nav className="topbar-switch" aria-label="Main navigation">
-            <a href="/">Tier maker</a>
-            <a href="/list">Lists</a>
-            <a className="topbar-active" href="/recap" aria-current="page">
-              Recap
-            </a>
-          </nav>
-          <RecapScopeSwitch scope={scope} onScopeChange={setScope} />
-        </div>
+        <nav className="topbar-switch" aria-label="Main navigation">
+          <a href="/">Tier maker</a>
+          <a href="/list">Lists</a>
+          <a className="topbar-active" href="/recap" aria-current="page">
+            Recap
+          </a>
+        </nav>
       </header>
 
       <div className="workspace recap-workspace">
         {mode === 'movies' ? (
-          <MoviesRecap movies={movies} controls={controls} importError={movieImportError} scope={scope} />
+          <MoviesRecap
+            movies={movies}
+            controls={controls}
+            importError={movieImportError}
+            scope={scope}
+            onScopeChange={setScope}
+          />
         ) : mode === 'anime' ? (
           <AnimeRecap
             anime={anime}
@@ -1270,6 +1273,7 @@ export function RecapDashboard({
             importError={animeImportError}
             importing={animeImporting}
             scope={scope}
+            onScopeChange={setScope}
           />
         ) : yearGames.length === 0 || heroTopGames.length === 0 ? (
           <section className="recap-empty">
@@ -1287,6 +1291,9 @@ export function RecapDashboard({
                 </>
               )}
             </p>
+            <div className="recap-empty-scope">
+              <RecapScopeSwitch scope={scope} onScopeChange={setScope} />
+            </div>
             {controls}
             {importError ? (
               <p className="recap-import-error" role="alert">
@@ -1302,9 +1309,9 @@ export function RecapDashboard({
                 {scope === 'all' ? 'ALL' : RECAP_YEAR}
               </span>
               <div className="recap-hero-copy">
-                <p className="recap-eyebrow">
-                  {scope === 'all' ? 'All time in games' : `Your year in games · ${RECAP_YEAR}`}
-                </p>
+                <div className="recap-scope-slot">
+                  <RecapScopeSwitch scope={scope} onScopeChange={setScope} />
+                </div>
                 <h1 id="recap-title">
                   Your year,
                   <br />
@@ -1631,8 +1638,10 @@ export function RecapDashboard({
                 <h2 id="recap-months-title">{scope === 'all' ? 'How it all unfolded.' : 'How the year unfolded.'}</h2>
                 <p>
                   Every month is one column, scaled to its total hours, and games stack on top of each other — each
-                  block is sized by its own playtime, and hovering a block shows the details. Below the chart, flip
-                  through the months one at a time to see what you beat and how the month added up.
+                  block is sized by its own playtime, and hovering a block shows the details.
+                  {scope === 'year'
+                    ? ' Below the chart, flip through the months one at a time to see what you beat and how the month added up.'
+                    : ''}
                 </p>
               </header>
               <div className="recap-card recap-chart-card recap-month-chart-card">
@@ -1648,7 +1657,7 @@ export function RecapDashboard({
                 />
               </div>
 
-              <MonthCarousel months={monthSpotlights} />
+              {scope === 'year' ? <MonthCarousel months={monthSpotlights} /> : null}
             </section>
 
             

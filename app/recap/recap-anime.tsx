@@ -44,7 +44,7 @@ import {
   type MovieEraSlice,
   type RecapWatchItem,
 } from './recap-movies'
-import { RecapCover } from './recap-ui'
+import { RecapCover, RecapScopeSwitch } from './recap-ui'
 
 const GENRE_COLORS = ['#d7f35f', '#78a9f2', '#e4f3a0', '#a9c4f4', '#7d8795', '#4d5563', '#363c46']
 
@@ -176,9 +176,10 @@ type AnimeRecapProps = {
   importError: string
   importing: boolean
   scope: RecapScope
+  onScopeChange: (scope: RecapScope) => void
 }
 
-export function AnimeRecap({ anime, controls, importError, importing, scope }: AnimeRecapProps) {
+export function AnimeRecap({ anime, controls, importError, importing, scope, onScopeChange }: AnimeRecapProps) {
   const [activeHandCard, setActiveHandCard] = useState<number | null>(null)
 
   const yearAnime = useMemo(() => getScopedAnime(anime, scope), [anime, scope])
@@ -283,6 +284,9 @@ export function AnimeRecap({ anime, controls, importError, importing, scope }: A
           Paste a public MyAnimeList list link above — like <code>myanimelist.net/animelist/Beastxen</code> — and we
           build your {scope === 'all' ? 'all-time' : RECAP_YEAR} recap from it. The default list is that same link.
         </p>
+        <div className="recap-empty-scope">
+          <RecapScopeSwitch scope={scope} onScopeChange={onScopeChange} />
+        </div>
         {controls}
         {importing ? (
           <p className="recap-import-status" role="status">
@@ -330,9 +334,9 @@ export function AnimeRecap({ anime, controls, importError, importing, scope }: A
           {scope === 'all' ? 'ALL' : RECAP_YEAR}
         </span>
         <div className="recap-hero-copy">
-          <p className="recap-eyebrow">
-            {scope === 'all' ? 'All time in anime' : `Your year in anime · ${RECAP_YEAR}`}
-          </p>
+          <div className="recap-scope-slot">
+            <RecapScopeSwitch scope={scope} onScopeChange={onScopeChange} />
+          </div>
           <h1 id="recap-anime-title">
             Your year,
             <br />
@@ -633,8 +637,8 @@ export function AnimeRecap({ anime, controls, importError, importing, scope }: A
           </h2>
           <p>
             Every month is one column sized by how many anime you watched, with posters stacked at the same size. When
-            a month has more than 5 anime, the rest fold into Other — hover a poster for details. Below the chart, flip
-            through the months one at a time.
+            a month has more than 5 anime, the rest fold into Other — hover a poster for details.
+            {scope === 'year' ? ' Below the chart, flip through the months one at a time.' : ''}
           </p>
         </header>
         <div className="recap-card recap-chart-card recap-month-chart-card">
@@ -651,7 +655,7 @@ export function AnimeRecap({ anime, controls, importError, importing, scope }: A
           />
         </div>
 
-        <MovieMonthCarousel months={monthSpotlights} kind="anime" />
+        {scope === 'year' ? <MovieMonthCarousel months={monthSpotlights} kind="anime" /> : null}
       </section>
     </>
   )

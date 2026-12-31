@@ -41,7 +41,7 @@ import {
   type RecapScope,
   type ReleaseEraId,
 } from '../../lib/recap'
-import { RecapCover } from './recap-ui'
+import { RecapCover, RecapScopeSwitch } from './recap-ui'
 
 const GENRE_COLORS = ['#d7f35f', '#78a9f2', '#e4f3a0', '#a9c4f4', '#7d8795', '#4d5563', '#363c46']
 
@@ -1147,9 +1147,10 @@ type MoviesRecapProps = {
   controls: ReactNode
   importError: string
   scope: RecapScope
+  onScopeChange: (scope: RecapScope) => void
 }
 
-export function MoviesRecap({ movies, controls, importError, scope }: MoviesRecapProps) {
+export function MoviesRecap({ movies, controls, importError, scope, onScopeChange }: MoviesRecapProps) {
   const [activeHandCard, setActiveHandCard] = useState<number | null>(null)
 
   const yearMovies = useMemo(() => getScopedMovies(movies, scope), [movies, scope])
@@ -1224,6 +1225,9 @@ export function MoviesRecap({ movies, controls, importError, scope }: MoviesReca
             </>
           )}
         </p>
+        <div className="recap-empty-scope">
+          <RecapScopeSwitch scope={scope} onScopeChange={onScopeChange} />
+        </div>
         {controls}
         {importError ? (
           <p className="recap-import-error" role="alert">
@@ -1254,9 +1258,9 @@ export function MoviesRecap({ movies, controls, importError, scope }: MoviesReca
           {scope === 'all' ? 'ALL' : RECAP_YEAR}
         </span>
         <div className="recap-hero-copy">
-          <p className="recap-eyebrow">
-            {scope === 'all' ? 'All time in film' : `Your year in film · ${RECAP_YEAR}`}
-          </p>
+          <div className="recap-scope-slot">
+            <RecapScopeSwitch scope={scope} onScopeChange={onScopeChange} />
+          </div>
           <h1 id="recap-movies-title">
             Your year,
             <br />
@@ -1505,7 +1509,7 @@ export function MoviesRecap({ movies, controls, importError, scope }: MoviesReca
           <p>
             Every month is one column sized by how many movies you watched, with posters stacked at the same size. When
             a month has more than {MONTH_POSTER_SLOTS} movies, the rest fold into Other — hover a poster for details.
-            Below the chart, flip through the months one at a time.
+            {scope === 'year' ? ' Below the chart, flip through the months one at a time.' : ''}
           </p>
         </header>
         <div className="recap-card recap-chart-card recap-month-chart-card">
@@ -1521,7 +1525,7 @@ export function MoviesRecap({ movies, controls, importError, scope }: MoviesReca
           />
         </div>
 
-        <MovieMonthCarousel months={monthSpotlights} />
+        {scope === 'year' ? <MovieMonthCarousel months={monthSpotlights} /> : null}
       </section>
     </>
   )
