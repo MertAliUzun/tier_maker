@@ -33,6 +33,8 @@ import {
   getPlatformBreakdown,
   getRecapSummary,
   getReleaseEraBreakdown,
+  getScopedGames,
+  getScopedMovies,
   getTopRatedGames,
   getYearGames,
   getYearMovies,
@@ -48,13 +50,14 @@ import {
   type RecapAnime,
   type RecapGame,
   type RecapMovie,
+  type RecapScope,
   type ReleaseEraBucket,
   type ReleaseEraId,
 } from '../../lib/recap'
 import { DEFAULT_ANIME_LIST_URL } from '../../lib/myanimelist'
 import { AnimeRecap } from './recap-anime'
 import { MoviesRecap } from './recap-movies'
-import { RecapCover, RecapImportControls, type RecapMode } from './recap-ui'
+import { RecapCover, RecapImportControls, RecapScopeSwitch, type RecapMode } from './recap-ui'
 
 const DEFAULT_GAMES_SOURCE = 'data/games.csv'
 const DEFAULT_MOVIES_SOURCE = 'data/movies.csv'
@@ -188,7 +191,15 @@ const ERA_TIP_WIDTH = 244
 const ERA_TIP_HALF_HEIGHT = 118
 const ERA_TIP_MAX_GAMES = 5
 
-function ReleaseEraChart({ data, totalGames }: { data: EraChartSlice[]; totalGames: number }) {
+function ReleaseEraChart({
+  data,
+  totalGames,
+  scope,
+}: {
+  data: EraChartSlice[]
+  totalGames: number
+  scope: RecapScope
+}) {
   const layoutRef = useRef<HTMLDivElement>(null)
   const tipId = useId()
   const [hover, setHover] = useState<{ id: ReleaseEraId; left: number; top: number; width: number } | null>(null)
@@ -296,7 +307,8 @@ function ReleaseEraChart({ data, totalGames }: { data: EraChartSlice[]; totalGam
         >
           <p className="recap-era-tip-title">{active.name}</p>
           <p className="recap-era-tip-line">
-            <strong>{active.share.toFixed(0)}%</strong> of your {RECAP_YEAR} games · {gameCountLabel(active.gameCount)}
+            <strong>{active.share.toFixed(0)}%</strong> of your {scope === 'all' ? 'games' : `${RECAP_YEAR} games`} ·{' '}
+            {gameCountLabel(active.gameCount)}
           </p>
           <p className="recap-era-tip-line">{active.hours} hours logged in this group</p>
           <ul className="recap-era-tip-games">
@@ -959,6 +971,7 @@ export function RecapDashboard({
   const [mode, setMode] = useState<RecapMode>(
     initialGames.length > 0 ? 'games' : initialMovies.length > 0 ? 'movies' : 'anime',
   )
+  const [scope, setScope] = useState<RecapScope>('year')
   const [games, setGames] = useState(initialGames)
   const [movies, setMovies] = useState(initialMovies)
   const [anime, setAnime] = useState(initialAnime)
@@ -973,7 +986,7 @@ export function RecapDashboard({
   const [activeHandCard, setActiveHandCard] = useState<number | null>(null)
   const animeImportRun = useRef(0)
 
-  const yearGames = useMemo(() => getYearGames(games), [games])
+  const yearGames = useMemo(() => getScopedGames(games, scope), [games, scope])
 
   const summary = useMemo(() => getRecapSummary(yearGames), [yearGames])
   const topRated = useMemo(() => getTopRatedGames(yearGames), [yearGames])
@@ -1008,6 +1021,8 @@ export function RecapDashboard({
   const totalHours = summary.totalMinutes / 60
   const dailyPlaytimeHours = totalHours / 365
   const straightThroughDays = totalHours / 24
+  const periodPhrase = scope === 'all' ? 'across all time' : `in ${RECAP_YEAR}`
+  const addedPhrase = scope === 'all' ? 'across all time' : `added in ${RECAP_YEAR}`
 
   const genreData = useMemo(() => {
     const top = genreBreakdown.slice(0, 6)
@@ -1244,22 +1259,41 @@ export function RecapDashboard({
 
       <div className="workspace recap-workspace">
         {mode === 'movies' ? (
-          <MoviesRecap movies={movies} controls={controls} importError={movieImportError} />
+          <MoviesRecap
+            movies={movies}
+            controls={controls}
+            importError={movieImportError}
+            scope={scope}
+            onScopeChange={setScope}
+          />
         ) : mode === 'anime' ? (
           <AnimeRecap
             anime={anime}
             controls={controls}
             importError={animeImportError}
             importing={animeImporting}
+            scope={scope}
+            onScopeChange={setScope}
           />
         ) : yearGames.length === 0 || heroTopGames.length === 0 ? (
           <section className="recap-empty">
             <p className="recap-kicker">Nothing to recap yet</p>
-            <h1>No {RECAP_YEAR} games found.</h1>
+            <h1>{scope === 'all' ? 'No games found.' : `No ${RECAP_YEAR} games found.`}</h1>
             <p>
-              Add rows with an <code>added_on</code> date in {RECAP_YEAR} to <code>data/games.csv</code>, or import a
-              CSV with the same columns to build your recap.
+              {scope === 'all' ? (
+                <>
+                  Add rows to <code>data/games.csv</code>, or import a CSV with the same columns to build your recap.
+                </>
+              ) : (
+                <>
+                  Add rows with an <code>added_on</code> date in {RECAP_YEAR} to <code>data/games.csv</code>, or import
+                  a CSV with the same columns to build your recap.
+                </>
+              )}
             </p>
+            <div className="recap-empty-scope">
+              <RecapScopeSwitch scope={scope} onScopeChange={setScope} />
+            </div>
             {controls}
             {importError ? (
               <p className="recap-import-error" role="alert">
@@ -1272,22 +1306,27 @@ export function RecapDashboard({
           <>
             <section className="recap-hero" aria-labelledby="recap-title">
               <span className="recap-year" aria-hidden="true">
-                {RECAP_YEAR}
+                {scope === 'all' ? 'ALL' : RECAP_YEAR}
               </span>
               <div className="recap-hero-copy">
-                <p className="recap-eyebrow">Your year in games · {RECAP_YEAR}</p>
+                <div className="recap-scope-slot">
+                  <RecapScopeSwitch scope={scope} onScopeChange={setScope} />
+                </div>
                 <h1 id="recap-title">
                   Your year,
                   <br />
                   <em>leveled up.</em>
                 </h1>
                 <p className="recap-lede">
-                  {gameCountLabel(summary.gameCount)} added and {formatHours(summary.totalMinutes)} hours logged in{' '}
-                  {RECAP_YEAR}.{' '}
-                  {releasedSameYear === 0
-                    ? `None of them were released in ${RECAP_YEAR}.`
-                    : `${releasedSameYear} of them ${releasedSameYear === 1 ? 'was' : 'were'} released in ${RECAP_YEAR} — the same year ${releasedSameYear === 1 ? 'it was' : 'they were'} logged.`}{' '}
-                  To fit it all in, that&apos;s {formatNumber(dailyPlaytimeHours)} hours a day — or{' '}
+                  {gameCountLabel(summary.gameCount)} added and {formatHours(summary.totalMinutes)} hours logged{' '}
+                  {periodPhrase}.{' '}
+                  {scope === 'year'
+                    ? releasedSameYear === 0
+                      ? `None of them were released in ${RECAP_YEAR}.`
+                      : `${releasedSameYear} of them ${releasedSameYear === 1 ? 'was' : 'were'} released in ${RECAP_YEAR} — the same year ${releasedSameYear === 1 ? 'it was' : 'they were'} logged.`
+                    : `${releasedSameYear} of them ${releasedSameYear === 1 ? 'was' : 'were'} released the same year ${releasedSameYear === 1 ? 'it was' : 'they were'} logged.`}{' '}
+                  To fit it all in, that&apos;s{' '}
+                  {scope === 'year' ? `${formatNumber(dailyPlaytimeHours)} hours a day — or ` : ''}
                   {formatNumber(straightThroughDays)} days straight without sleep.
                 </p>
                 {controls}
@@ -1354,11 +1393,14 @@ export function RecapDashboard({
               </aside>
             </section>
 
-            <section className="recap-stats" aria-label={`${RECAP_YEAR} at a glance`}>
+            <section
+              className="recap-stats"
+              aria-label={scope === 'all' ? 'All time at a glance' : `${RECAP_YEAR} at a glance`}
+            >
               <div className="recap-stat">
                 <span className="recap-stat-label">Games added</span>
                 <strong className="recap-stat-value">{summary.gameCount}</strong>
-                <span className="recap-stat-note">in {RECAP_YEAR}</span>
+                <span className="recap-stat-note">{scope === 'all' ? 'all time' : `in ${RECAP_YEAR}`}</span>
               </div>
               <div className="recap-stat">
                 <span className="recap-stat-label">Hours played</span>
@@ -1384,8 +1426,8 @@ export function RecapDashboard({
                 <p className="recap-kicker">The favorites</p>
                 <h2 id="recap-favorites-title">Your highest-rated games.</h2>
                 <p>
-                  Every score you gave games added in {RECAP_YEAR}, ranked highest first. Bar length maps to your rating,
-                  and the arrows page through 10 games at a time.
+                  Every score you gave games {addedPhrase}, ranked highest first. Bar length maps to your rating, and
+                  the arrows page through 10 games at a time.
                 </p>
               </header>
               <Scorecard games={topRated} />
@@ -1396,8 +1438,8 @@ export function RecapDashboard({
                 <p className="recap-kicker">Release radar</p>
                 <h2 id="recap-era-title">Fresh drops, or a deep backlog?</h2>
                 <p>
-                  Every game you added in {RECAP_YEAR}, grouped by when it first came out: this year&apos;s releases, the
-                  last {RECENT_RELEASE_WINDOW_YEARS} years, and everything older. Hover a slice — or a row — to see the
+                  Every game {addedPhrase}, grouped by when it first came out: this year&apos;s releases, the last{' '}
+                  {RECENT_RELEASE_WINDOW_YEARS} years, and everything older. Hover a slice — or a row — to see the
                   most-played games in that group.
                 </p>
               </header>
@@ -1406,14 +1448,16 @@ export function RecapDashboard({
                   <div>
                     <h3>When your games were released</h3>
                     <p>
-                      Share of the {gameCountLabel(summary.gameCount)} added in {RECAP_YEAR}
+                      Share of the {gameCountLabel(summary.gameCount)} {addedPhrase}
                     </p>
                   </div>
                   <span className="recap-card-badge is-accent">
-                    {`${releasedSameYear}/${summary.gameCount} released in ${RECAP_YEAR}`}
+                    {scope === 'all'
+                      ? `${summary.gameCount} games`
+                      : `${releasedSameYear}/${summary.gameCount} released in ${RECAP_YEAR}`}
                   </span>
                 </div>
-                <ReleaseEraChart data={eraData} totalGames={summary.gameCount} />
+                <ReleaseEraChart data={eraData} totalGames={summary.gameCount} scope={scope} />
               </div>
             </section>
 
@@ -1421,7 +1465,10 @@ export function RecapDashboard({
                 <header className="recap-section-head">
                   <p className="recap-kicker">Time well spent</p>
                   <h2 id="recap-hours-title">Where your hours went.</h2>
-                  <p>Your most-played games of the year, measured by total time on the clock.</p>
+                  <p>
+                    Your most-played games {scope === 'all' ? 'of all time' : 'of the year'}, measured by total time on
+                    the clock.
+                  </p>
                 </header>
                 <div className="recap-card recap-chart-card">
                   <div className="recap-card-head">
@@ -1506,7 +1553,10 @@ export function RecapDashboard({
                 <header className="recap-section-head">
                   <p className="recap-kicker">Taste check</p>
                   <h2 id="recap-genres-title">The genres you lived in.</h2>
-                  <p>Each game is grouped by its first-listed genre, so the hours add up to your full year.</p>
+                  <p>
+                    Each game is grouped by its first-listed genre, so the hours add up to your{' '}
+                    {scope === 'all' ? 'full history' : 'full year'}.
+                  </p>
                 </header>
                 <div className="recap-card recap-chart-card recap-genre-card">
                   <div className="recap-card-head">
@@ -1585,11 +1635,13 @@ export function RecapDashboard({
             <section className="recap-section" aria-labelledby="recap-months-title">
               <header className="recap-section-head">
                 <p className="recap-kicker">Month by month</p>
-                <h2 id="recap-months-title">How the year unfolded.</h2>
+                <h2 id="recap-months-title">{scope === 'all' ? 'How it all unfolded.' : 'How the year unfolded.'}</h2>
                 <p>
                   Every month is one column, scaled to its total hours, and games stack on top of each other — each
-                  block is sized by its own playtime, and hovering a block shows the details. Below the chart, flip
-                  through the months one at a time to see what you beat and how the month added up.
+                  block is sized by its own playtime, and hovering a block shows the details.
+                  {scope === 'year'
+                    ? ' Below the chart, flip through the months one at a time to see what you beat and how the month added up.'
+                    : ''}
                 </p>
               </header>
               <div className="recap-card recap-chart-card recap-month-chart-card">
@@ -1605,7 +1657,7 @@ export function RecapDashboard({
                 />
               </div>
 
-              <MonthCarousel months={monthSpotlights} />
+              {scope === 'year' ? <MonthCarousel months={monthSpotlights} /> : null}
             </section>
 
             

@@ -2238,7 +2238,6 @@ body {
   z-index: 1;
 }
 
-.recap-eyebrow,
 .recap-kicker {
   margin: 0;
   color: var(--recap-lime);
@@ -2248,18 +2247,25 @@ body {
   text-transform: uppercase;
 }
 
-.recap-eyebrow {
+.recap-scope-slot {
   display: flex;
   align-items: center;
-  gap: 9px;
-  margin-bottom: 18px;
+  gap: 12px;
+  margin-bottom: 20px;
 }
 
-.recap-eyebrow::before {
+.recap-scope-slot::before {
+  flex: none;
   width: 22px;
   height: 1px;
   background: var(--recap-lime);
   content: '';
+}
+
+.recap-empty-scope {
+  display: flex;
+  justify-content: flex-start;
+  margin-top: 18px;
 }
 
 .recap-hero h1 {
@@ -4924,6 +4930,33 @@ body {
 .recap-anime-link-form button:disabled {
   opacity: 0.45;
   cursor: default;
+}
+
+.recap-scope-switch {
+  background: #191c22;
+  border-color: #292d35;
+}
+
+.recap-scope-switch .recap-mode-tab {
+  min-height: 32px;
+  height: 34px;
+  padding-inline: 14px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.recap-scope-switch .recap-mode-tab.is-active {
+  background: var(--recap-lime);
+  color: #101208;
+}
+
+@media (max-width: 640px) {
+  .recap-scope-switch .recap-mode-tab {
+    height: 30px;
+    min-height: 30px;
+    padding-inline: 10px;
+    font-size: 11px;
+  }
 }
 
 .recap-mode-switch {

@@ -23,8 +23,8 @@ import {
   getAnimeRecapSummary,
   getAnimeReleaseEraBreakdown,
   getMostWatchedAnime,
+  getScopedAnime,
   getTopRatedAnime,
-  getYearAnime,
   MONTH_NAMES,
   RECAP_YEAR,
   type AnimeGenreEntry,
@@ -32,6 +32,7 @@ import {
   type MovieMonth,
   type MovieMonthSpotlight,
   type RecapAnime,
+  type RecapScope,
 } from '../../lib/recap'
 import {
   ERA_COLORS,
@@ -43,7 +44,7 @@ import {
   type MovieEraSlice,
   type RecapWatchItem,
 } from './recap-movies'
-import { RecapCover } from './recap-ui'
+import { RecapCover, RecapScopeSwitch } from './recap-ui'
 
 const GENRE_COLORS = ['#d7f35f', '#78a9f2', '#e4f3a0', '#a9c4f4', '#7d8795', '#4d5563', '#363c46']
 
@@ -174,12 +175,14 @@ type AnimeRecapProps = {
   controls: ReactNode
   importError: string
   importing: boolean
+  scope: RecapScope
+  onScopeChange: (scope: RecapScope) => void
 }
 
-export function AnimeRecap({ anime, controls, importError, importing }: AnimeRecapProps) {
+export function AnimeRecap({ anime, controls, importError, importing, scope, onScopeChange }: AnimeRecapProps) {
   const [activeHandCard, setActiveHandCard] = useState<number | null>(null)
 
-  const yearAnime = useMemo(() => getYearAnime(anime), [anime])
+  const yearAnime = useMemo(() => getScopedAnime(anime, scope), [anime, scope])
   const views = useMemo(() => yearAnime.map(toWatchItem), [yearAnime])
   const viewById = useMemo(() => new Map(views.map((view) => [view.id, view])), [views])
   const summary = useMemo(() => getAnimeRecapSummary(yearAnime), [yearAnime])
@@ -276,11 +279,14 @@ export function AnimeRecap({ anime, controls, importError, importing }: AnimeRec
     return (
       <section className="recap-empty">
         <p className="recap-kicker">Nothing to recap yet</p>
-        <h1>No {RECAP_YEAR} anime watched.</h1>
+        <h1>{scope === 'all' ? 'No anime watched yet.' : `No ${RECAP_YEAR} anime watched.`}</h1>
         <p>
           Paste a public MyAnimeList list link above — like <code>myanimelist.net/animelist/Beastxen</code> — and we
-          build your {RECAP_YEAR} recap from it. The default list is that same link.
+          build your {scope === 'all' ? 'all-time' : RECAP_YEAR} recap from it. The default list is that same link.
         </p>
+        <div className="recap-empty-scope">
+          <RecapScopeSwitch scope={scope} onScopeChange={onScopeChange} />
+        </div>
         {controls}
         {importing ? (
           <p className="recap-import-status" role="status">
@@ -303,7 +309,7 @@ export function AnimeRecap({ anime, controls, importError, importing }: AnimeRec
   const mostWatchedLabel =
     mostWatched.length > 0
       ? mostWatched
-          .map((entry) => `${entry.name}, ${episodeCountLabel(entry.episodesWatched)}, ${formatHours(entry.watchMinutes)} hours`)
+          .map((entry) => `${entry.name}, ${formatHours(entry.watchMinutes)} hours, ${episodeCountLabel(entry.episodesWatched)}`)
           .join('; ')
       : 'No episode data'
   const monthlyLabel = months
@@ -315,7 +321,6 @@ export function AnimeRecap({ anime, controls, importError, importing }: AnimeRec
     .join('; ')
   const totalHours = formatHours(summary.totalWatchMinutes)
   const maxHours = Math.max(...mostWatched.map((entry) => entry.watchMinutes / 60), 1)
-  const maxEpisodes = Math.max(...mostWatched.map((entry) => entry.episodesWatched), 1)
   const mostWatchedChartData: AnimeChartDatum[] = mostWatched.map((entry) => ({
     id: entry.id,
     hours: Number((entry.watchMinutes / 60).toFixed(1)),
@@ -326,10 +331,12 @@ export function AnimeRecap({ anime, controls, importError, importing }: AnimeRec
     <>
       <section className="recap-hero" aria-labelledby="recap-anime-title">
         <span className="recap-year" aria-hidden="true">
-          {RECAP_YEAR}
+          {scope === 'all' ? 'ALL' : RECAP_YEAR}
         </span>
         <div className="recap-hero-copy">
-          <p className="recap-eyebrow">Your year in anime · {RECAP_YEAR}</p>
+          <div className="recap-scope-slot">
+            <RecapScopeSwitch scope={scope} onScopeChange={onScopeChange} />
+          </div>
           <h1 id="recap-anime-title">
             Your year,
             <br />
@@ -337,10 +344,13 @@ export function AnimeRecap({ anime, controls, importError, importing }: AnimeRec
           </h1>
           <p className="recap-lede">
             {animeCountLabel(summary.animeCount)} watched and {totalHours} hours across{' '}
-            {episodeCountLabel(summary.totalEpisodes)} in {RECAP_YEAR}.{' '}
-            {releasedInYear === 0
-              ? `None of them aired in ${RECAP_YEAR}.`
-              : `${releasedInYear} of them aired in ${RECAP_YEAR}.`}{' '}
+            {episodeCountLabel(summary.totalEpisodes)}{' '}
+            {scope === 'all' ? 'across all time.' : `in ${RECAP_YEAR}.`}{' '}
+            {scope === 'all'
+              ? `${releasedInYear} of them aired in ${RECAP_YEAR}.`
+              : releasedInYear === 0
+                ? `None of them aired in ${RECAP_YEAR}.`
+                : `${releasedInYear} of them aired in ${RECAP_YEAR}.`}{' '}
             {summary.averageScore > 0
               ? `Across the anime you scored, you averaged ${summary.averageScore.toFixed(1)} out of 10.`
               : 'None of them have a personal score yet.'}
@@ -410,11 +420,14 @@ export function AnimeRecap({ anime, controls, importError, importing }: AnimeRec
         </aside>
       </section>
 
-      <section className="recap-stats" aria-label={`${RECAP_YEAR} at a glance`}>
+      <section
+        className="recap-stats"
+        aria-label={scope === 'all' ? 'All time at a glance' : `${RECAP_YEAR} at a glance`}
+      >
         <div className="recap-stat">
           <span className="recap-stat-label">Anime watched</span>
           <strong className="recap-stat-value">{summary.animeCount}</strong>
-          <span className="recap-stat-note">in {RECAP_YEAR}</span>
+          <span className="recap-stat-note">{scope === 'all' ? 'all time' : `in ${RECAP_YEAR}`}</span>
         </div>
         <div className="recap-stat">
           <span className="recap-stat-label">Hours watched</span>
@@ -442,11 +455,11 @@ export function AnimeRecap({ anime, controls, importError, importing }: AnimeRec
           <p className="recap-kicker">The favorites</p>
           <h2 id="recap-anime-favorites-title">Your highest-rated anime.</h2>
           <p>
-            Every score you gave anime watched in {RECAP_YEAR}, ranked highest first. Bar length maps to your score,
-            and the arrows page through 10 anime at a time.
+            Every score you gave anime watched {scope === 'all' ? 'across all time' : `in ${RECAP_YEAR}`}, ranked
+            highest first. Bar length maps to your score, and the arrows page through 10 anime at a time.
           </p>
         </header>
-        <MovieScorecard movies={topRated} kind="anime" />
+        <MovieScorecard movies={topRated} kind="anime" scope={scope} />
       </section>
 
       <ReleaseEraSection
@@ -454,26 +467,29 @@ export function AnimeRecap({ anime, controls, importError, importing }: AnimeRec
         totalMovies={summary.animeCount}
         releasedInYear={releasedInYear}
         kind="anime"
+        scope={scope}
       />
 
       <section className="recap-section" aria-labelledby="recap-anime-hours-title">
         <header className="recap-section-head">
           <p className="recap-kicker">Time well spent</p>
           <h2 id="recap-anime-hours-title">Where your hours went.</h2>
-          <p>Your most-watched anime of the year, ranked by episodes watched.</p>
+          <p>
+            Your most-watched anime {scope === 'all' ? 'of all time' : 'of the year'}, ranked by hours watched.
+          </p>
         </header>
         <div className="recap-card recap-chart-card">
           <div className="recap-card-head">
             <div>
               <h3>Hours by anime</h3>
-              <p>Top {mostWatched.length} anime, sorted by episodes watched</p>
+              <p>Top {mostWatched.length} anime, sorted by hours watched</p>
             </div>
             <span className="recap-card-badge is-accent">{totalHours} hrs total</span>
           </div>
           <div
             className="recap-mp-chart"
             role="img"
-            aria-label={`Column chart of most-watched anime, sorted by episodes watched: ${mostWatchedLabel}`}
+            aria-label={`Column chart of most-watched anime, sorted by hours watched: ${mostWatchedLabel}`}
           >
             <ResponsiveContainer width="100%" height="100%">
               <BarChart
@@ -516,19 +532,21 @@ export function AnimeRecap({ anime, controls, importError, importing }: AnimeRec
               </BarChart>
             </ResponsiveContainer>
           </div>
-          <ul className="recap-mp-mobile" aria-label={`Most-watched anime by episodes watched: ${mostWatchedLabel}`}>
+          <ul className="recap-mp-mobile" aria-label={`Most-watched anime by hours watched: ${mostWatchedLabel}`}>
             {mostWatched.map((entry, index) => (
               <li key={entry.id}>
                 <RecapCover name={entry.name} imageUrl={entry.imageUrl} className="recap-mp-mobile-cover" />
                 <div className="recap-mp-mobile-main">
                   <div className="recap-mp-mobile-top">
                     <span className="recap-mp-mobile-name">{entry.name}</span>
-                    <strong>{episodeCountLabel(entry.episodesWatched)}</strong>
+                    <strong>{formatHours(entry.watchMinutes)}h</strong>
                   </div>
                   <div className="recap-mp-mobile-track" aria-hidden="true">
                     <span
                       className={index === 0 ? 'is-top' : undefined}
-                      style={{ width: `${Math.max(5, (entry.episodesWatched / maxEpisodes) * 100)}%` }}
+                      style={{
+                        width: `${Math.max(5, (entry.watchMinutes / 60 / maxHours) * 100)}%`,
+                      }}
                     />
                   </div>
                 </div>
@@ -542,7 +560,10 @@ export function AnimeRecap({ anime, controls, importError, importing }: AnimeRec
         <header className="recap-section-head">
           <p className="recap-kicker">Taste check</p>
           <h2 id="recap-anime-genres-title">The genres you lived in.</h2>
-          <p>Each anime is grouped by its first-listed genre, so the hours add up to your full year.</p>
+          <p>
+            Each anime is grouped by its first-listed genre, so the hours add up to your{' '}
+            {scope === 'all' ? 'full watch history' : 'full year'}.
+          </p>
         </header>
         <div className="recap-card recap-chart-card recap-genre-card">
           <div className="recap-card-head">
@@ -611,11 +632,13 @@ export function AnimeRecap({ anime, controls, importError, importing }: AnimeRec
       <section className="recap-section" aria-labelledby="recap-anime-months-title">
         <header className="recap-section-head">
           <p className="recap-kicker">Month by month</p>
-          <h2 id="recap-anime-months-title">How the year unfolded.</h2>
+          <h2 id="recap-anime-months-title">
+            {scope === 'all' ? 'How it all unfolded.' : 'How the year unfolded.'}
+          </h2>
           <p>
             Every month is one column sized by how many anime you watched, with posters stacked at the same size. When
-            a month has more than 5 anime, the rest fold into Other — hover a poster for details. Below the chart, flip
-            through the months one at a time.
+            a month has more than 5 anime, the rest fold into Other — hover a poster for details.
+            {scope === 'year' ? ' Below the chart, flip through the months one at a time.' : ''}
           </p>
         </header>
         <div className="recap-card recap-chart-card recap-month-chart-card">
@@ -632,7 +655,7 @@ export function AnimeRecap({ anime, controls, importError, importing }: AnimeRec
           />
         </div>
 
-        <MovieMonthCarousel months={monthSpotlights} kind="anime" />
+        {scope === 'year' ? <MovieMonthCarousel months={monthSpotlights} kind="anime" /> : null}
       </section>
     </>
   )

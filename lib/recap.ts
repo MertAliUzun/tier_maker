@@ -1,5 +1,7 @@
 export const RECAP_YEAR = 2026
 
+export type RecapScope = 'year' | 'all'
+
 export const RECAP_CSV_COLUMNS = [
   'name',
   'platform',
@@ -238,6 +240,10 @@ export function parseRecapCsv(text: string): RecapGame[] {
 
 export function getYearGames(games: RecapGame[], year = RECAP_YEAR) {
   return games.filter((game) => game.addedYear === year)
+}
+
+export function getScopedGames(games: RecapGame[], scope: RecapScope, year = RECAP_YEAR) {
+  return scope === 'all' ? games : getYearGames(games, year)
 }
 
 export function formatNumber(value: number) {
@@ -599,6 +605,10 @@ export function parseRecapMoviesCsv(text: string): RecapMovie[] {
 
 export function getYearMovies(movies: RecapMovie[], year = RECAP_YEAR) {
   return movies.filter((movie) => movie.watched && movie.watchYear === year)
+}
+
+export function getScopedMovies(movies: RecapMovie[], scope: RecapScope, year = RECAP_YEAR) {
+  return scope === 'all' ? movies.filter((movie) => movie.watched) : getYearMovies(movies, year)
 }
 
 export function formatRuntime(minutes: number) {
@@ -1053,6 +1063,12 @@ export function getYearAnime(anime: RecapAnime[], year = RECAP_YEAR) {
   )
 }
 
+export function getScopedAnime(anime: RecapAnime[], scope: RecapScope, year = RECAP_YEAR) {
+  return scope === 'all'
+    ? anime.filter((entry) => entry.watched && entry.episodesWatched > 0)
+    : getYearAnime(anime, year)
+}
+
 export function getTopRatedAnime(anime: RecapAnime[], limit?: number) {
   return [...anime]
     .filter((entry) => entry.userScore > 0)
@@ -1071,8 +1087,8 @@ export function getMostWatchedAnime(anime: RecapAnime[], limit = 10) {
     .filter((entry) => entry.episodesWatched > 0)
     .sort(
       (first, second) =>
-        second.episodesWatched - first.episodesWatched ||
         second.watchMinutes - first.watchMinutes ||
+        second.episodesWatched - first.episodesWatched ||
         second.userScore - first.userScore ||
         first.name.localeCompare(second.name),
     )
