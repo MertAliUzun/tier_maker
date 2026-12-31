@@ -483,3 +483,424 @@ export function getRecapSummary(games: RecapGame[]) {
     averageRating,
   }
 }
+
+export const MOVIE_CSV_COLUMNS = [
+  'movie name',
+  'director name',
+  'release date',
+  'plot',
+  'runtime',
+  'imdb rating',
+  'watched',
+  'image link',
+  'watch date',
+  'user score',
+  'genres',
+  'production company',
+  'franchises',
+] as const
+
+export type RecapMovie = {
+  id: string
+  name: string
+  director: string
+  releaseDate: string | null
+  releaseYear: number | null
+  plot: string
+  runtimeMinutes: number
+  imdbRating: number
+  watched: boolean
+  imageUrl: string
+  watchDate: string | null
+  watchYear: number | null
+  watchMonthIndex: number | null
+  userScore: number
+  genres: string[]
+  productionCompany: string | null
+  franchises: string[]
+}
+
+function normalizeScore(raw: number) {
+  if (Number.isNaN(raw)) return 0
+  const scaled = raw > 10 && raw <= 100 ? raw / 10 : raw
+  return Math.round(Math.max(0, Math.min(10, scaled)) * 10) / 10
+}
+
+function parseWatched(value: string) {
+  return /^(true|yes|y|1|watched|x)$/i.test(value.trim())
+}
+
+function parseRuntime(value: string) {
+  const trimmed = value.trim()
+  if (!trimmed) return 0
+
+  const hoursMatch = trimmed.match(/(\d+(?:[.,]\d+)?)\s*(?:hours?|hrs?|h)\b/i)
+  const minutesMatch = trimmed.match(/(\d+)\s*(?:minutes?|mins?|m)\b/i)
+  if (hoursMatch || minutesMatch) {
+    const hours = hoursMatch ? Number(hoursMatch[1].replace(',', '.')) : 0
+    const minutes = minutesMatch ? Number(minutesMatch[1]) : 0
+    return Math.max(0, Math.round(hours * 60 + minutes))
+  }
+
+  const numeric = parseNumber(trimmed)
+  return Number.isNaN(numeric) ? 0 : Math.max(0, Math.round(numeric))
+}
+
+export function parseRecapMoviesCsv(text: string): RecapMovie[] {
+  const rows = parseCsvRows(text)
+  if (rows.length < 2) {
+    throw new RecapCsvError('That CSV does not contain any movie rows.')
+  }
+
+  const headers = rows[0].map((header) => header.trim().toLowerCase().replace(/\s+/g, ' '))
+  const missingColumns = MOVIE_CSV_COLUMNS.filter((column) => !headers.includes(column))
+  if (missingColumns.length > 0) {
+    throw new RecapCsvError(`CSV is missing required movie columns: ${missingColumns.join(', ')}.`)
+  }
+
+  const indexOf = (column: string) => headers.indexOf(column)
+  const movies: RecapMovie[] = []
+
+  rows.slice(1).forEach((row, rowIndex) => {
+    const cell = (column: string) => row[indexOf(column)]?.trim() ?? ''
+    const name = cell('movie name')
+    if (!name) return
+
+    const released = parseDate(cell('release date'))
+    const watchedOn = parseDate(cell('watch date'))
+
+    movies.push({
+      id: `movie-${rowIndex}-${name.toLocaleLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+      name,
+      director: cell('director name') || 'Unknown director',
+      releaseDate: released?.iso ?? null,
+      releaseYear: released?.year ?? null,
+      plot: cell('plot'),
+      runtimeMinutes: parseRuntime(cell('runtime')),
+      imdbRating: normalizeScore(parseNumber(cell('imdb rating'))),
+      watched: parseWatched(cell('watched')),
+      imageUrl: normalizeImageUrl(cell('image link')),
+      watchDate: watchedOn?.iso ?? null,
+      watchYear: watchedOn?.year ?? null,
+      watchMonthIndex: watchedOn?.monthIndex ?? null,
+      userScore: normalizeScore(parseNumber(cell('user score'))),
+      genres: splitList(cell('genres')),
+      productionCompany: splitList(cell('production company'))[0] ?? null,
+      franchises: splitList(cell('franchises')),
+    })
+  })
+
+  if (movies.length === 0) {
+    throw new RecapCsvError('That CSV does not contain any movies with a name.')
+  }
+
+  return movies
+}
+
+export function getYearMovies(movies: RecapMovie[], year = RECAP_YEAR) {
+  return movies.filter((movie) => movie.watched && movie.watchYear === year)
+}
+
+export function formatRuntime(minutes: number) {
+  const total = Math.max(0, Math.round(minutes))
+  if (total === 0) return '—'
+  const hours = Math.floor(total / 60)
+  const mins = total % 60
+  if (hours === 0) return `${mins}m`
+  if (mins === 0) return `${hours}h`
+  return `${hours}h ${String(mins).padStart(2, '0')}m`
+}
+
+export function getTopRatedMovies(movies: RecapMovie[], limit?: number) {
+  return [...movies]
+    .filter((movie) => movie.userScore > 0)
+    .sort(
+      (first, second) =>
+        second.userScore - first.userScore ||
+        (second.watchDate ?? '').localeCompare(first.watchDate ?? '') ||
+        first.name.localeCompare(second.name),
+    )
+    .slice(0, limit)
+}
+
+export function getMovieRecapSummary(movies: RecapMovie[]) {
+  const totalRuntimeMinutes = movies.reduce((sum, movie) => sum + movie.runtimeMinutes, 0)
+  const ratedMovies = movies.filter((movie) => movie.userScore > 0)
+  const averageScore =
+    ratedMovies.length > 0 ? ratedMovies.reduce((sum, movie) => sum + movie.userScore, 0) / ratedMovies.length : 0
+
+  return {
+    movieCount: movies.length,
+    totalRuntimeMinutes,
+    averageScore,
+    ratedCount: ratedMovies.length,
+  }
+}
+
+export type MovieGenreEntry = {
+  name: string
+  count: number
+  runtimeMinutes: number
+  movies: RecapMovie[]
+}
+
+export function getMovieGenreBreakdown(movies: RecapMovie[]) {
+  const totals = new Map<string, { name: string; runtimeMinutes: number; movies: Map<string, RecapMovie> }>()
+
+  for (const movie of movies) {
+    const primaryGenre = movie.genres[0]
+    if (!primaryGenre) continue
+    const key = primaryGenre.toLocaleLowerCase()
+    const entry = totals.get(key) ?? { name: primaryGenre, runtimeMinutes: 0, movies: new Map<string, RecapMovie>() }
+    entry.runtimeMinutes += movie.runtimeMinutes
+    entry.movies.set(movie.id, movie)
+    totals.set(key, entry)
+  }
+
+  return [...totals.values()]
+    .map<MovieGenreEntry>((entry) => ({
+      name: entry.name,
+      count: entry.movies.size,
+      runtimeMinutes: entry.runtimeMinutes,
+      movies: [...entry.movies.values()].sort(
+        (first, second) => second.userScore - first.userScore || first.name.localeCompare(second.name),
+      ),
+    }))
+    .sort(
+      (first, second) =>
+        second.count - first.count ||
+        second.runtimeMinutes - first.runtimeMinutes ||
+        first.name.localeCompare(second.name),
+    )
+}
+
+export type FranchiseEntry = {
+  name: string
+  count: number
+  runtimeMinutes: number
+  averageScore: number
+  movies: RecapMovie[]
+}
+
+export function getFranchiseBreakdown(movies: RecapMovie[]) {
+  const totals = new Map<string, { name: string; runtimeMinutes: number; movies: Map<string, RecapMovie> }>()
+
+  for (const movie of movies) {
+    if (movie.franchises.length === 0) continue
+    const seen = new Set<string>()
+    for (const franchise of movie.franchises) {
+      const key = franchise.toLocaleLowerCase()
+      if (seen.has(key)) continue
+      seen.add(key)
+      const entry = totals.get(key) ?? { name: franchise, runtimeMinutes: 0, movies: new Map<string, RecapMovie>() }
+      entry.runtimeMinutes += movie.runtimeMinutes
+      entry.movies.set(movie.id, movie)
+      totals.set(key, entry)
+    }
+  }
+
+  return [...totals.values()]
+    .map<FranchiseEntry>((entry) => {
+      const franchiseMovies = [...entry.movies.values()].sort(
+        (first, second) =>
+          second.userScore - first.userScore ||
+          (first.watchDate ?? '').localeCompare(second.watchDate ?? '') ||
+          first.name.localeCompare(second.name),
+      )
+      const rated = franchiseMovies.filter((movie) => movie.userScore > 0)
+      const averageScore =
+        rated.length > 0 ? rated.reduce((sum, movie) => sum + movie.userScore, 0) / rated.length : 0
+      return {
+        name: entry.name,
+        count: franchiseMovies.length,
+        runtimeMinutes: entry.runtimeMinutes,
+        averageScore,
+        movies: franchiseMovies,
+      }
+    })
+    .sort(
+      (first, second) =>
+        second.count - first.count ||
+        second.averageScore - first.averageScore ||
+        second.runtimeMinutes - first.runtimeMinutes ||
+        first.name.localeCompare(second.name),
+    )
+}
+
+export type ProductionCompanyEntry = {
+  name: string
+  minutes: number
+  movies: RecapMovie[]
+}
+
+export function getProductionCompanyBreakdown(movies: RecapMovie[]) {
+  const totals = new Map<string, { name: string; minutes: number; movies: Map<string, RecapMovie> }>()
+
+  for (const movie of movies) {
+    if (!movie.productionCompany) continue
+    const key = movie.productionCompany.toLocaleLowerCase()
+    const entry = totals.get(key) ?? { name: movie.productionCompany, minutes: 0, movies: new Map<string, RecapMovie>() }
+    entry.minutes += movie.runtimeMinutes
+    entry.movies.set(movie.id, movie)
+    totals.set(key, entry)
+  }
+
+  return [...totals.values()]
+    .map<ProductionCompanyEntry>((entry) => ({
+      name: entry.name,
+      minutes: entry.minutes,
+      movies: [...entry.movies.values()].sort(
+        (first, second) => second.userScore - first.userScore || second.runtimeMinutes - first.runtimeMinutes,
+      ),
+    }))
+    .sort(
+      (first, second) =>
+        second.movies.length - first.movies.length ||
+        second.minutes - first.minutes ||
+        first.name.localeCompare(second.name),
+    )
+}
+
+export type MovieMonth = {
+  monthIndex: number
+  label: string
+  name: string
+  count: number
+  runtimeMinutes: number
+  movies: RecapMovie[]
+}
+
+export function getMovieMonthlyBreakdown(movies: RecapMovie[]) {
+  const months: MovieMonth[] = MONTH_LABELS.map((label, monthIndex) => ({
+    monthIndex,
+    label,
+    name: MONTH_NAMES[monthIndex],
+    count: 0,
+    runtimeMinutes: 0,
+    movies: [],
+  }))
+
+  for (const movie of movies) {
+    if (movie.watchMonthIndex === null || movie.watchMonthIndex < 0 || movie.watchMonthIndex > 11) continue
+    const month = months[movie.watchMonthIndex]
+    month.count += 1
+    month.runtimeMinutes += movie.runtimeMinutes
+    month.movies.push(movie)
+  }
+
+  for (const month of months) {
+    month.movies.sort(
+      (first, second) =>
+        (first.watchDate ?? '').localeCompare(second.watchDate ?? '') || first.name.localeCompare(second.name),
+    )
+  }
+
+  return months
+}
+
+export type MovieMonthSpotlight = {
+  monthIndex: number
+  label: string
+  name: string
+  count: number
+  runtimeMinutes: number
+  ratedCount: number
+  averageScore: number
+  timeline: RecapMovie[]
+  featured: RecapMovie[]
+  usingTopFallback: boolean
+  topRated: RecapMovie[]
+  longest: RecapMovie | null
+  firstWatchedOn: string | null
+  lastWatchedOn: string | null
+}
+
+function compareMoviesByScore(first: RecapMovie, second: RecapMovie) {
+  return (
+    second.userScore - first.userScore ||
+    second.runtimeMinutes - first.runtimeMinutes ||
+    (first.watchDate ?? '').localeCompare(second.watchDate ?? '') ||
+    first.name.localeCompare(second.name)
+  )
+}
+
+export function getMovieMonthSpotlights(months: MovieMonth[]): MovieMonthSpotlight[] {
+  return months.map((month) => {
+    const timeline = month.movies
+    const rated = timeline.filter((movie) => movie.userScore > 0)
+    const averageScore = rated.length > 0 ? rated.reduce((sum, movie) => sum + movie.userScore, 0) / rated.length : 0
+    const qualified = timeline.filter((movie) => movie.userScore >= MONTH_HIGHLIGHT_MIN_RATING)
+    const usingTopFallback = qualified.length < MONTH_HIGHLIGHT_MIN_COUNT
+    const highlightedIds = new Set(
+      (usingTopFallback ? [...timeline].sort(compareMoviesByScore).slice(0, MONTH_HIGHLIGHT_MIN_COUNT) : qualified).map(
+        (movie) => movie.id,
+      ),
+    )
+    const featured = timeline.filter((movie) => highlightedIds.has(movie.id))
+    const longest =
+      [...timeline].sort(
+        (first, second) => second.runtimeMinutes - first.runtimeMinutes || first.name.localeCompare(second.name),
+      )[0] ?? null
+
+    return {
+      monthIndex: month.monthIndex,
+      label: month.label,
+      name: month.name,
+      count: month.count,
+      runtimeMinutes: month.runtimeMinutes,
+      ratedCount: rated.length,
+      averageScore,
+      timeline,
+      featured,
+      usingTopFallback,
+      topRated: [...rated].sort(compareMoviesByScore).slice(0, 3),
+      longest,
+      firstWatchedOn: timeline[0]?.watchDate ?? null,
+      lastWatchedOn: timeline[timeline.length - 1]?.watchDate ?? null,
+    }
+  })
+}
+
+export type MovieEraBucket = {
+  id: ReleaseEraId
+  movieCount: number
+  runtimeMinutes: number
+  movies: RecapMovie[]
+}
+
+export function getMovieReleaseEraBreakdown(movies: RecapMovie[], year = RECAP_YEAR): MovieEraBucket[] {
+  const buckets: Record<ReleaseEraId, MovieEraBucket> = {
+    'this-year': { id: 'this-year', movieCount: 0, runtimeMinutes: 0, movies: [] },
+    recent: { id: 'recent', movieCount: 0, runtimeMinutes: 0, movies: [] },
+    older: { id: 'older', movieCount: 0, runtimeMinutes: 0, movies: [] },
+    unknown: { id: 'unknown', movieCount: 0, runtimeMinutes: 0, movies: [] },
+  }
+
+  for (const movie of movies) {
+    const releaseYear = movie.releaseYear ?? Number.NaN
+    const id: ReleaseEraId = Number.isNaN(releaseYear)
+      ? 'unknown'
+      : releaseYear >= year
+        ? 'this-year'
+        : releaseYear >= year - RECENT_RELEASE_WINDOW_YEARS
+          ? 'recent'
+          : 'older'
+    const bucket = buckets[id]
+    bucket.movieCount += 1
+    bucket.runtimeMinutes += movie.runtimeMinutes
+    bucket.movies.push(movie)
+  }
+
+  for (const bucket of Object.values(buckets)) {
+    bucket.movies.sort(
+      (first, second) =>
+        second.userScore - first.userScore ||
+        second.runtimeMinutes - first.runtimeMinutes ||
+        first.name.localeCompare(second.name),
+    )
+  }
+
+  return (['this-year', 'recent', 'older', 'unknown'] as const)
+    .map((id) => buckets[id])
+    .filter((bucket) => bucket.movieCount > 0)
+}
