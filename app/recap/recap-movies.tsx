@@ -25,8 +25,8 @@ import {
   getMovieRecapSummary,
   getMovieReleaseEraBreakdown,
   getProductionCompanyBreakdown,
+  getScopedMovies,
   getTopRatedMovies,
-  getYearMovies,
   MONTH_NAMES,
   MOVIE_CSV_COLUMNS,
   RECAP_YEAR,
@@ -38,6 +38,7 @@ import {
   type MovieMonthSpotlight,
   type ProductionCompanyEntry,
   type RecapMovie,
+  type RecapScope,
   type ReleaseEraId,
 } from '../../lib/recap'
 import { RecapCover } from './recap-ui'
@@ -121,7 +122,17 @@ const ERA_TIP_WIDTH = 244
 const ERA_TIP_HALF_HEIGHT = 118
 const ERA_TIP_MAX_MOVIES = 5
 
-function MovieEraChart({ data, totalMovies, kind = 'movie' }: { data: MovieEraSlice[]; totalMovies: number; kind?: RecapKind }) {
+function MovieEraChart({
+  data,
+  totalMovies,
+  kind = 'movie',
+  scope = 'year',
+}: {
+  data: MovieEraSlice[]
+  totalMovies: number
+  kind?: RecapKind
+  scope?: RecapScope
+}) {
   const layoutRef = useRef<HTMLDivElement>(null)
   const tipId = useId()
   const [hover, setHover] = useState<{ id: ReleaseEraId; left: number; top: number; width: number } | null>(null)
@@ -231,7 +242,8 @@ function MovieEraChart({ data, totalMovies, kind = 'movie' }: { data: MovieEraSl
         >
           <p className="recap-era-tip-title">{active.name}</p>
           <p className="recap-era-tip-line">
-            <strong>{active.share.toFixed(0)}%</strong> of your {RECAP_YEAR} {subjectPlural} · {countLabel(active.movieCount)}
+            <strong>{active.share.toFixed(0)}%</strong> of your {scope === 'all' ? subjectPlural : `${RECAP_YEAR} ${subjectPlural}`}{' '}
+            · {countLabel(active.movieCount)}
           </p>
           <p className="recap-era-tip-line">
             {active.hours} hours of {kind === 'anime' ? 'watch time' : 'runtime'} in this group
@@ -256,7 +268,15 @@ function MovieEraChart({ data, totalMovies, kind = 'movie' }: { data: MovieEraSl
 
 const SCORECARD_PAGE_SIZE = 10
 
-export function MovieScorecard({ movies, kind = 'movie' }: { movies: RecapWatchItem[]; kind?: RecapKind }) {
+export function MovieScorecard({
+  movies,
+  kind = 'movie',
+  scope = 'year',
+}: {
+  movies: RecapWatchItem[]
+  kind?: RecapKind
+  scope?: RecapScope
+}) {
   const [page, setPage] = useState(0)
   const pageCount = Math.max(1, Math.ceil(movies.length / SCORECARD_PAGE_SIZE))
   const currentPage = Math.min(page, pageCount - 1)
@@ -305,7 +325,7 @@ export function MovieScorecard({ movies, kind = 'movie' }: { movies: RecapWatchI
       </div>
       {visible.length === 0 ? (
         <p className="recap-month-empty-note">
-          No {subjectPlural} watched in {RECAP_YEAR} have a personal score yet.
+          No {subjectPlural} watched {scope === 'all' ? 'so far' : `in ${RECAP_YEAR}`} have a personal score yet.
         </p>
       ) : (
         <ol
@@ -359,11 +379,13 @@ export function ReleaseEraSection({
   totalMovies,
   releasedInYear,
   kind = 'movie',
+  scope = 'year',
 }: {
   eraData: MovieEraSlice[]
   totalMovies: number
   releasedInYear: number
   kind?: RecapKind
+  scope?: RecapScope
 }) {
   const isAnime = kind === 'anime'
   const subjectPlural = isAnime ? 'anime' : 'movies'
@@ -373,9 +395,9 @@ export function ReleaseEraSection({
         <p className="recap-kicker">Release radar</p>
         <h2 id={`recap-${kind === 'anime' ? 'anime' : 'movies'}-era-title`}>New releases, or a deep watchlist?</h2>
         <p>
-          Every {isAnime ? 'anime' : 'movie'} you watched in {RECAP_YEAR}, grouped by when it first came out: this
-          year&apos;s releases, the last {RECENT_RELEASE_WINDOW_YEARS} years, and everything older. Hover a slice — or a
-          row — to see the {subjectPlural} in that group.
+          Every {isAnime ? 'anime' : 'movie'} you watched {scope === 'all' ? 'across all time' : `in ${RECAP_YEAR}`},
+          grouped by when it first came out: this year&apos;s releases, the last {RECENT_RELEASE_WINDOW_YEARS} years, and
+          everything older. Hover a slice — or a row — to see the {subjectPlural} in that group.
         </p>
       </header>
       <div className="recap-card recap-chart-card recap-era-card">
@@ -383,14 +405,17 @@ export function ReleaseEraSection({
           <div>
             <h3>{isAnime ? 'When your anime aired' : 'When your movies were released'}</h3>
             <p>
-              Share of the {watchCountLabel(totalMovies, kind)} watched in {RECAP_YEAR}
+              Share of the {watchCountLabel(totalMovies, kind)} watched{' '}
+              {scope === 'all' ? 'across all time' : `in ${RECAP_YEAR}`}
             </p>
           </div>
           <span className="recap-card-badge is-accent">
-            {`${releasedInYear}/${totalMovies} ${isAnime ? 'aired' : 'released'} in ${RECAP_YEAR}`}
+            {scope === 'all'
+              ? `${watchCountLabel(totalMovies, kind)} total`
+              : `${releasedInYear}/${totalMovies} ${isAnime ? 'aired' : 'released'} in ${RECAP_YEAR}`}
           </span>
         </div>
-        <MovieEraChart data={eraData} totalMovies={totalMovies} kind={kind} />
+        <MovieEraChart data={eraData} totalMovies={totalMovies} kind={kind} scope={scope} />
       </div>
     </section>
   )
@@ -1121,12 +1146,13 @@ type MoviesRecapProps = {
   movies: RecapMovie[]
   controls: ReactNode
   importError: string
+  scope: RecapScope
 }
 
-export function MoviesRecap({ movies, controls, importError }: MoviesRecapProps) {
+export function MoviesRecap({ movies, controls, importError, scope }: MoviesRecapProps) {
   const [activeHandCard, setActiveHandCard] = useState<number | null>(null)
 
-  const yearMovies = useMemo(() => getYearMovies(movies), [movies])
+  const yearMovies = useMemo(() => getScopedMovies(movies, scope), [movies, scope])
   const summary = useMemo(() => getMovieRecapSummary(yearMovies), [yearMovies])
   const topRated = useMemo(() => getTopRatedMovies(yearMovies), [yearMovies])
   const heroMovies = useMemo(() => {
@@ -1178,7 +1204,7 @@ export function MoviesRecap({ movies, controls, importError }: MoviesRecapProps)
     return (
       <section className="recap-empty">
         <p className="recap-kicker">Nothing to recap yet</p>
-        <h1>No {RECAP_YEAR} movies watched.</h1>
+        <h1>{scope === 'all' ? 'No movies watched yet.' : `No ${RECAP_YEAR} movies watched.`}</h1>
         <p>
           Import a movies CSV with the columns{' '}
           {MOVIE_CSV_COLUMNS.map((column, index) => (
@@ -1187,8 +1213,16 @@ export function MoviesRecap({ movies, controls, importError }: MoviesRecapProps)
               <code>{column}</code>
             </span>
           ))}
-          , or add rows where <code>watched</code> is true and <code>watch date</code> falls in {RECAP_YEAR} to{' '}
-          <code>data/movies.csv</code>.
+          {scope === 'all' ? (
+            <>
+              , or add rows where <code>watched</code> is true to <code>data/movies.csv</code>.
+            </>
+          ) : (
+            <>
+              , or add rows where <code>watched</code> is true and <code>watch date</code> falls in {RECAP_YEAR} to{' '}
+              <code>data/movies.csv</code>.
+            </>
+          )}
         </p>
         {controls}
         {importError ? (
@@ -1217,10 +1251,12 @@ export function MoviesRecap({ movies, controls, importError }: MoviesRecapProps)
     <>
       <section className="recap-hero" aria-labelledby="recap-movies-title">
         <span className="recap-year" aria-hidden="true">
-          {RECAP_YEAR}
+          {scope === 'all' ? 'ALL' : RECAP_YEAR}
         </span>
         <div className="recap-hero-copy">
-          <p className="recap-eyebrow">Your year in film · {RECAP_YEAR}</p>
+          <p className="recap-eyebrow">
+            {scope === 'all' ? 'All time in film' : `Your year in film · ${RECAP_YEAR}`}
+          </p>
           <h1 id="recap-movies-title">
             Your year,
             <br />
@@ -1228,10 +1264,12 @@ export function MoviesRecap({ movies, controls, importError }: MoviesRecapProps)
           </h1>
           <p className="recap-lede">
             {movieCountLabel(summary.movieCount)} watched and {formatHours(summary.totalRuntimeMinutes)} hours in the
-            dark in {RECAP_YEAR}.{' '}
-            {releasedInYear === 0
-              ? `None of them came out in ${RECAP_YEAR}.`
-              : `${releasedInYear} of them came out in ${RECAP_YEAR}.`}{' '}
+            dark {scope === 'all' ? 'across all time.' : `in ${RECAP_YEAR}.`}{' '}
+            {scope === 'all'
+              ? `${releasedInYear} of them came out in ${RECAP_YEAR}.`
+              : releasedInYear === 0
+                ? `None of them came out in ${RECAP_YEAR}.`
+                : `${releasedInYear} of them came out in ${RECAP_YEAR}.`}{' '}
             {summary.averageScore > 0
               ? `Across the movies you scored, you averaged ${summary.averageScore.toFixed(1)} out of 10.`
               : 'None of them have a personal score yet.'}
@@ -1296,11 +1334,14 @@ export function MoviesRecap({ movies, controls, importError }: MoviesRecapProps)
         </aside>
       </section>
 
-      <section className="recap-stats" aria-label={`${RECAP_YEAR} at a glance`}>
+      <section
+        className="recap-stats"
+        aria-label={scope === 'all' ? 'All time at a glance' : `${RECAP_YEAR} at a glance`}
+      >
         <div className="recap-stat">
           <span className="recap-stat-label">Movies watched</span>
           <strong className="recap-stat-value">{summary.movieCount}</strong>
-          <span className="recap-stat-note">in {RECAP_YEAR}</span>
+          <span className="recap-stat-note">{scope === 'all' ? 'all time' : `in ${RECAP_YEAR}`}</span>
         </div>
         <div className="recap-stat">
           <span className="recap-stat-label">Hours watched</span>
@@ -1316,7 +1357,9 @@ export function MoviesRecap({ movies, controls, importError }: MoviesRecapProps)
           <span className="recap-stat-label">Top genre</span>
           <strong className="recap-stat-value is-text">{topGenre?.name ?? '—'}</strong>
           <span className="recap-stat-note">
-            {topGenre ? `${movieCountLabel(topGenre.count)} · ${topGenreShare}% of your year` : 'No genre data'}
+            {topGenre
+              ? `${movieCountLabel(topGenre.count)} · ${topGenreShare}% of your ${scope === 'all' ? 'watches' : 'year'}`
+              : 'No genre data'}
           </span>
         </div>
       </section>
@@ -1326,14 +1369,19 @@ export function MoviesRecap({ movies, controls, importError }: MoviesRecapProps)
           <p className="recap-kicker">The favorites</p>
           <h2 id="recap-movies-favorites-title">Your highest-rated movies.</h2>
           <p>
-            Every score you gave movies watched in {RECAP_YEAR}, ranked highest first. Bar length maps to your score,
-            and the arrows page through 10 movies at a time.
+            Every score you gave movies watched {scope === 'all' ? 'across all time' : `in ${RECAP_YEAR}`}, ranked
+            highest first. Bar length maps to your score, and the arrows page through 10 movies at a time.
           </p>
         </header>
-        <MovieScorecard movies={topRated} />
+        <MovieScorecard movies={topRated} scope={scope} />
       </section>
 
-      <ReleaseEraSection eraData={eraData} totalMovies={summary.movieCount} releasedInYear={releasedInYear} />
+      <ReleaseEraSection
+        eraData={eraData}
+        totalMovies={summary.movieCount}
+        releasedInYear={releasedInYear}
+        scope={scope}
+      />
 
       <div className="recap-split">
         <section className="recap-section" aria-labelledby="recap-franchises-title">
@@ -1341,8 +1389,9 @@ export function MoviesRecap({ movies, controls, importError }: MoviesRecapProps)
             <p className="recap-kicker">Sequels &amp; series</p>
             <h2 id="recap-franchises-title">The franchises you ran through.</h2>
             <p>
-              Franchises ranked by how many of their movies you watched in {RECAP_YEAR}, with your average score
-              breaking ties. Only movies with a franchise in the CSV count toward a bar.
+              Franchises ranked by how many of their movies you watched{' '}
+              {scope === 'all' ? 'across all time' : `in ${RECAP_YEAR}`}, with your average score breaking ties. Only
+              movies with a franchise in the CSV count toward a bar.
             </p>
           </header>
           <div className="recap-card recap-chart-card">
@@ -1450,7 +1499,9 @@ export function MoviesRecap({ movies, controls, importError }: MoviesRecapProps)
       <section className="recap-section" aria-labelledby="recap-movies-months-title">
         <header className="recap-section-head">
           <p className="recap-kicker">Month by month</p>
-          <h2 id="recap-movies-months-title">How the year unfolded.</h2>
+          <h2 id="recap-movies-months-title">
+            {scope === 'all' ? 'How it all unfolded.' : 'How the year unfolded.'}
+          </h2>
           <p>
             Every month is one column sized by how many movies you watched, with posters stacked at the same size. When
             a month has more than {MONTH_POSTER_SLOTS} movies, the rest fold into Other — hover a poster for details.

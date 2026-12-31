@@ -3,8 +3,39 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import { Clapperboard, Gamepad2, Link2, RotateCcw, Tv, Upload } from 'lucide-react'
+import { RECAP_YEAR, type RecapScope } from '../../lib/recap'
 
 export type RecapMode = 'games' | 'movies' | 'anime'
+export type { RecapScope }
+
+export function RecapScopeSwitch({
+  scope,
+  onScopeChange,
+}: {
+  scope: RecapScope
+  onScopeChange: (scope: RecapScope) => void
+}) {
+  return (
+    <div className="recap-mode-switch recap-scope-switch" role="group" aria-label="Recap time range">
+      <button
+        type="button"
+        aria-pressed={scope === 'year'}
+        className={`recap-mode-tab${scope === 'year' ? ' is-active' : ''}`}
+        onClick={() => onScopeChange('year')}
+      >
+        {RECAP_YEAR}
+      </button>
+      <button
+        type="button"
+        aria-pressed={scope === 'all'}
+        className={`recap-mode-tab${scope === 'all' ? ' is-active' : ''}`}
+        onClick={() => onScopeChange('all')}
+      >
+        All time
+      </button>
+    </div>
+  )
+}
 
 function initialsFor(name: string) {
   return name

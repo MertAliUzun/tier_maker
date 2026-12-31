@@ -4926,6 +4926,57 @@ body {
   cursor: default;
 }
 
+.recap-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.recap-scope-switch {
+  background: #191c22;
+  border-color: #292d35;
+}
+
+.recap-scope-switch .recap-mode-tab {
+  min-height: 32px;
+  height: 34px;
+  padding-inline: 14px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.recap-scope-switch .recap-mode-tab.is-active {
+  background: var(--recap-lime);
+  color: #101208;
+}
+
+@media (max-width: 640px) {
+  .site-header:has(.recap-header-actions) {
+    height: auto;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding-block: 10px;
+  }
+
+  .recap-header-actions {
+    flex: 1 1 100%;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .recap-header-actions .topbar-switch a {
+    padding-inline: 11px;
+    font-size: 11px;
+  }
+
+  .recap-scope-switch .recap-mode-tab {
+    height: 30px;
+    min-height: 30px;
+    padding-inline: 10px;
+    font-size: 11px;
+  }
+}
+
 .recap-mode-switch {
   display: inline-flex;
   gap: 2px;
