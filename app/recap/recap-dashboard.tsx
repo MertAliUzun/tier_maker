@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
+
 import type { ChangeEvent, CSSProperties, KeyboardEvent, ReactNode } from 'react'
 import {
   AlertCircle,
@@ -44,24 +45,30 @@ import {
   type DeveloperEntry,
   type GenreSlice,
   type MonthSpotlight,
+  type RecapAnime,
   type RecapGame,
   type RecapMovie,
   type ReleaseEraBucket,
   type ReleaseEraId,
 } from '../../lib/recap'
+import { DEFAULT_ANIME_LIST_URL } from '../../lib/myanimelist'
+import { AnimeRecap } from './recap-anime'
 import { MoviesRecap } from './recap-movies'
 import { RecapCover, RecapImportControls, type RecapMode } from './recap-ui'
 
 const DEFAULT_GAMES_SOURCE = 'data/games.csv'
 const DEFAULT_MOVIES_SOURCE = 'data/movies.csv'
+const DEFAULT_ANIME_SOURCE = DEFAULT_ANIME_LIST_URL
 
 const GENRE_COLORS = ['#d7f35f', '#78a9f2', '#e4f3a0', '#a9c4f4', '#7d8795', '#4d5563', '#363c46']
 
 type RecapDashboardProps = {
   initialGames: RecapGame[]
   initialMovies?: RecapMovie[]
+  initialAnime?: RecapAnime[]
   initialError?: string
   initialMoviesError?: string
+  initialAnimeError?: string
 }
 
 type GenreChartSlice = GenreSlice & { color: string; share: number; hours: string }
@@ -944,17 +951,27 @@ function MonthCarousel({ months }: { months: MonthSpotlight[] }) {
 export function RecapDashboard({
   initialGames,
   initialMovies = [],
+  initialAnime = [],
   initialError = '',
   initialMoviesError = '',
+  initialAnimeError = '',
 }: RecapDashboardProps) {
-  const [mode, setMode] = useState<RecapMode>(initialGames.length > 0 ? 'games' : 'movies')
+  const [mode, setMode] = useState<RecapMode>(
+    initialGames.length > 0 ? 'games' : initialMovies.length > 0 ? 'movies' : 'anime',
+  )
   const [games, setGames] = useState(initialGames)
   const [movies, setMovies] = useState(initialMovies)
+  const [anime, setAnime] = useState(initialAnime)
   const [source, setSource] = useState(DEFAULT_GAMES_SOURCE)
   const [movieSource, setMovieSource] = useState(DEFAULT_MOVIES_SOURCE)
+  const [animeSource, setAnimeSource] = useState(DEFAULT_ANIME_SOURCE)
   const [importError, setImportError] = useState(initialError)
   const [movieImportError, setMovieImportError] = useState(initialMoviesError)
+  const [animeImportError, setAnimeImportError] = useState(initialAnimeError)
+  const [animeImporting, setAnimeImporting] = useState(false)
+  const [animeProfile, setAnimeProfile] = useState('')
   const [activeHandCard, setActiveHandCard] = useState<number | null>(null)
+  const animeImportRun = useRef(0)
 
   const yearGames = useMemo(() => getYearGames(games), [games])
 
@@ -1113,7 +1130,49 @@ export function RecapDashboard({
     }
   }
 
+  async function handleAnimeLinkImport() {
+    const profile = animeProfile.trim()
+    if (!profile) {
+      setAnimeImportError('Enter a MyAnimeList username or list link, like myanimelist.net/animelist/Beastxen.')
+      setMode('anime')
+      return
+    }
+
+    const runId = animeImportRun.current + 1
+    animeImportRun.current = runId
+    setAnimeImporting(true)
+    setAnimeImportError('')
+    setMode('anime')
+
+    try {
+      const response = await fetch(`/api/myanimelist/recap?list=${encodeURIComponent(profile)}`)
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.message || 'MyAnimeList import failed.')
+      if (animeImportRun.current !== runId) return
+
+      const items = (data.items ?? []) as RecapAnime[]
+      if (items.length === 0) throw new Error('That MyAnimeList list has no anime to recap.')
+
+      setAnime(items)
+      setAnimeSource(`myanimelist.net/animelist/${data.username}`)
+    } catch (error) {
+      if (animeImportRun.current !== runId) return
+      setAnimeImportError(error instanceof Error ? error.message : 'MyAnimeList import failed.')
+    } finally {
+      if (animeImportRun.current === runId) setAnimeImporting(false)
+    }
+  }
+
   function resetToDefault() {
+    if (mode === 'anime') {
+      animeImportRun.current += 1
+      setAnime(initialAnime)
+      setAnimeSource(DEFAULT_ANIME_SOURCE)
+      setAnimeImportError(initialAnimeError)
+      setAnimeImporting(false)
+      setAnimeProfile('')
+      return
+    }
     if (mode === 'movies') {
       setMovies(initialMovies)
       setMovieSource(DEFAULT_MOVIES_SOURCE)
@@ -1131,8 +1190,18 @@ export function RecapDashboard({
       onModeChange={setMode}
       onGamesFile={handleGamesUpload}
       onMoviesFile={handleMoviesUpload}
+      animeProfile={animeProfile}
+      onAnimeProfileChange={setAnimeProfile}
+      onAnimeImport={handleAnimeLinkImport}
+      animeLoading={animeImporting}
       onReset={resetToDefault}
-      showReset={mode === 'movies' ? movieSource !== DEFAULT_MOVIES_SOURCE : source !== DEFAULT_GAMES_SOURCE}
+      showReset={
+        mode === 'movies'
+          ? movieSource !== DEFAULT_MOVIES_SOURCE
+          : mode === 'anime'
+            ? animeSource !== DEFAULT_ANIME_SOURCE
+            : source !== DEFAULT_GAMES_SOURCE
+      }
     />
   )
 
@@ -1176,6 +1245,13 @@ export function RecapDashboard({
       <div className="workspace recap-workspace">
         {mode === 'movies' ? (
           <MoviesRecap movies={movies} controls={controls} importError={movieImportError} />
+        ) : mode === 'anime' ? (
+          <AnimeRecap
+            anime={anime}
+            controls={controls}
+            importError={animeImportError}
+            importing={animeImporting}
+          />
         ) : yearGames.length === 0 || heroTopGames.length === 0 ? (
           <section className="recap-empty">
             <p className="recap-kicker">Nothing to recap yet</p>
@@ -1341,8 +1417,7 @@ export function RecapDashboard({
               </div>
             </section>
 
-            <div className="recap-split">
-              <section className="recap-section" aria-labelledby="recap-hours-title">
+            <section className="recap-section" aria-labelledby="recap-hours-title">
                 <header className="recap-section-head">
                   <p className="recap-kicker">Time well spent</p>
                   <h2 id="recap-hours-title">Where your hours went.</h2>
@@ -1485,7 +1560,6 @@ export function RecapDashboard({
                   </div>
                 </div>
               </section>
-            </div>
 
             <section className="recap-section" aria-labelledby="recap-studios-title">
               <header className="recap-section-head">

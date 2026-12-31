@@ -1,10 +1,10 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
-import { Clapperboard, Gamepad2, RotateCcw, Upload } from 'lucide-react'
+import { Clapperboard, Gamepad2, Link2, RotateCcw, Tv, Upload } from 'lucide-react'
 
-export type RecapMode = 'games' | 'movies'
+export type RecapMode = 'games' | 'movies' | 'anime'
 
 function initialsFor(name: string) {
   return name
@@ -75,11 +75,65 @@ export function ImportCsvButton({
   )
 }
 
+function AnimeLinkImportForm({
+  value,
+  loading,
+  onChange,
+  onSubmit,
+}: {
+  value: string
+  loading: boolean
+  onChange: (value: string) => void
+  onSubmit: () => void
+}) {
+  const inputId = useId()
+
+  return (
+    <form
+      className="recap-anime-link-form"
+      onSubmit={(event) => {
+        event.preventDefault()
+        onSubmit()
+      }}
+    >
+      <label className="sr-only" htmlFor={inputId}>
+        MyAnimeList username or anime list link
+      </label>
+      <div className="recap-anime-link-field">
+        <Link2 aria-hidden="true" />
+        <input
+          id={inputId}
+          type="text"
+          inputMode="url"
+          autoComplete="off"
+          spellCheck={false}
+          value={value}
+          placeholder="myanimelist.net/animelist/username"
+          onChange={(event) => onChange(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter') return
+            const composing = event.nativeEvent.isComposing || event.keyCode === 229
+            event.preventDefault()
+            if (!composing) onSubmit()
+          }}
+        />
+      </div>
+      <button type="submit" disabled={loading || !value.trim()}>
+        {loading ? 'Importing...' : 'Import anime'}
+      </button>
+    </form>
+  )
+}
+
 export function RecapImportControls({
   mode,
   onModeChange,
   onGamesFile,
   onMoviesFile,
+  animeProfile,
+  onAnimeProfileChange,
+  onAnimeImport,
+  animeLoading,
   onReset,
   showReset,
 }: {
@@ -87,6 +141,10 @@ export function RecapImportControls({
   onModeChange: (mode: RecapMode) => void
   onGamesFile: (event: ChangeEvent<HTMLInputElement>) => void
   onMoviesFile: (event: ChangeEvent<HTMLInputElement>) => void
+  animeProfile: string
+  onAnimeProfileChange: (value: string) => void
+  onAnimeImport: () => void
+  animeLoading: boolean
   onReset: () => void
   showReset: boolean
 }) {
@@ -111,6 +169,15 @@ export function RecapImportControls({
           <Clapperboard aria-hidden="true" />
           Movies
         </button>
+        <button
+          type="button"
+          aria-pressed={mode === 'anime'}
+          className={`recap-mode-tab${mode === 'anime' ? ' is-active' : ''}`}
+          onClick={() => onModeChange('anime')}
+        >
+          <Tv aria-hidden="true" />
+          Anime
+        </button>
       </div>
       <div className="recap-hero-actions">
         <ImportCsvButton label="Import games CSV" onFileChange={onGamesFile} />
@@ -118,10 +185,16 @@ export function RecapImportControls({
         {showReset ? (
           <button type="button" className="recap-reset-button" onClick={onReset}>
             <RotateCcw aria-hidden="true" />
-            Use default CSV
+            {mode === 'anime' ? 'Use default list' : 'Use default CSV'}
           </button>
         ) : null}
       </div>
+      <AnimeLinkImportForm
+        value={animeProfile}
+        loading={animeLoading}
+        onChange={onAnimeProfileChange}
+        onSubmit={onAnimeImport}
+      />
     </div>
   )
 }
