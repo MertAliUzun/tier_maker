@@ -7,7 +7,7 @@ const nextConfig = {
     unoptimized: true,
   },
   outputFileTracingIncludes: {
-    '/recap': ['./data/games.csv'],
+    '/recap': ['./data/games.csv', './data/movies.csv'],
   },
 }
 
