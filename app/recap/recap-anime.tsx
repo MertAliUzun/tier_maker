@@ -16,7 +16,6 @@ import {
   YAxis,
 } from 'recharts'
 import {
-  ANIME_CSV_COLUMNS,
   formatHours,
   getAnimeGenreBreakdown,
   getAnimeMonthSpotlights,
@@ -279,19 +278,13 @@ export function AnimeRecap({ anime, controls, importError, importing }: AnimeRec
         <p className="recap-kicker">Nothing to recap yet</p>
         <h1>No {RECAP_YEAR} anime watched.</h1>
         <p>
-          Import an anime CSV with columns like{' '}
-          {ANIME_CSV_COLUMNS.map((column, index) => (
-            <span key={column}>
-              {index > 0 ? ', ' : ''}
-              <code>{column}</code>
-            </span>
-          ))}
-          . Missing genres, covers, and episode runtimes are looked up from MyAnimeList when available.
+          Paste a public MyAnimeList list link above — like <code>myanimelist.net/animelist/Beastxen</code> — and we
+          build your {RECAP_YEAR} recap from it. The default list is that same link.
         </p>
         {controls}
         {importing ? (
           <p className="recap-import-status" role="status">
-            Looking up genres and episode details from MyAnimeList…
+            Loading your anime list from MyAnimeList…
           </p>
         ) : null}
         {importError ? (
@@ -355,7 +348,7 @@ export function AnimeRecap({ anime, controls, importError, importing }: AnimeRec
           {controls}
           {importing ? (
             <p className="recap-import-status" role="status">
-              Looking up genres and episode details from MyAnimeList…
+              Loading your anime list from MyAnimeList…
             </p>
           ) : null}
           {importError ? (

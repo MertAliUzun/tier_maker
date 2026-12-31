@@ -1,8 +1,8 @@
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import type { Metadata } from 'next'
+import { DEFAULT_ANIME_LIST_URL, loadRecapAnimeList } from '../../lib/myanimelist'
 import {
-  parseRecapAnimeCsv,
   parseRecapCsv,
   parseRecapMoviesCsv,
   type RecapAnime,
@@ -50,13 +50,13 @@ export default async function RecapPage() {
   }
 
   try {
-    const csv = await readFile(path.join(process.cwd(), 'data', 'anime.csv'), 'utf8')
-    anime = parseRecapAnimeCsv(csv)
+    const defaultList = await loadRecapAnimeList(DEFAULT_ANIME_LIST_URL)
+    anime = defaultList.items
   } catch (error) {
-    if (!isMissingFile(error)) {
-      initialAnimeError =
-        error instanceof Error ? error.message : 'The anime recap CSV could not be read. Check data/anime.csv and try again.'
-    }
+    initialAnimeError =
+      error instanceof Error
+        ? error.message
+        : `The default MyAnimeList list (${DEFAULT_ANIME_LIST_URL}) could not be loaded. Try again or import a list link.`
   }
 
   return (

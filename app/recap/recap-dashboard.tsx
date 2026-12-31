@@ -34,14 +34,12 @@ import {
   getRecapSummary,
   getReleaseEraBreakdown,
   getTopRatedGames,
-  getYearAnime,
   getYearGames,
   getYearMovies,
   MONTH_NAMES,
   RECAP_YEAR,
   RECENT_RELEASE_WINDOW_YEARS,
   RecapCsvError,
-  parseRecapAnimeCsv,
   parseRecapCsv,
   parseRecapMoviesCsv,
   type DeveloperEntry,
@@ -53,14 +51,14 @@ import {
   type ReleaseEraBucket,
   type ReleaseEraId,
 } from '../../lib/recap'
+import { DEFAULT_ANIME_LIST_URL } from '../../lib/myanimelist'
 import { AnimeRecap } from './recap-anime'
 import { MoviesRecap } from './recap-movies'
 import { RecapCover, RecapImportControls, type RecapMode } from './recap-ui'
 
 const DEFAULT_GAMES_SOURCE = 'data/games.csv'
 const DEFAULT_MOVIES_SOURCE = 'data/movies.csv'
-const DEFAULT_ANIME_SOURCE = 'data/anime.csv'
-const ANIME_DETAILS_BATCH_SIZE = 8
+const DEFAULT_ANIME_SOURCE = DEFAULT_ANIME_LIST_URL
 
 const GENRE_COLORS = ['#d7f35f', '#78a9f2', '#e4f3a0', '#a9c4f4', '#7d8795', '#4d5563', '#363c46']
 
@@ -71,56 +69,6 @@ type RecapDashboardProps = {
   initialError?: string
   initialMoviesError?: string
   initialAnimeError?: string
-}
-
-type AnimeDetail = {
-  genres: string[]
-  imageUrl: string | null
-  episodes: number | null
-  episodeMinutes: number | null
-  releaseDate: string | null
-}
-
-type AnimeDetailResults = Record<string, AnimeDetail | null>
-
-function animeNeedsDetails(entry: RecapAnime) {
-  return (
-    entry.genres.length === 0 ||
-    !entry.imageUrl ||
-    !entry.episodeMinutesKnown ||
-    entry.totalEpisodes === 0 ||
-    entry.releaseDate === null
-  )
-}
-
-function mergeAnimeDetails(entries: RecapAnime[], results: AnimeDetailResults) {
-  return entries.map((entry) => {
-    const detail = results[entry.name]
-    if (!detail) return entry
-
-    const genres = entry.genres.length > 0 ? entry.genres : detail.genres
-    const imageUrl = entry.imageUrl || detail.imageUrl || ''
-    const totalEpisodes = entry.totalEpisodes > 0 ? entry.totalEpisodes : detail.episodes ?? entry.totalEpisodes
-    const episodeMinutes = entry.episodeMinutesKnown
-      ? entry.episodeMinutes
-      : detail.episodeMinutes ?? entry.episodeMinutes
-    const episodeMinutesKnown = entry.episodeMinutesKnown || detail.episodeMinutes !== null
-    const releaseDate = entry.releaseDate ?? detail.releaseDate
-    const detailYear = detail.releaseDate ? Number(detail.releaseDate.slice(0, 4)) : Number.NaN
-    const releaseYear = entry.releaseYear ?? (Number.isNaN(detailYear) ? null : detailYear)
-
-    return {
-      ...entry,
-      genres,
-      imageUrl,
-      totalEpisodes,
-      episodeMinutes,
-      episodeMinutesKnown,
-      watchMinutes: entry.episodesWatched * episodeMinutes,
-      releaseDate,
-      releaseYear,
-    }
-  })
 }
 
 type GenreChartSlice = GenreSlice & { color: string; share: number; hours: string }
@@ -1021,6 +969,7 @@ export function RecapDashboard({
   const [movieImportError, setMovieImportError] = useState(initialMoviesError)
   const [animeImportError, setAnimeImportError] = useState(initialAnimeError)
   const [animeImporting, setAnimeImporting] = useState(false)
+  const [animeProfile, setAnimeProfile] = useState('')
   const [activeHandCard, setActiveHandCard] = useState<number | null>(null)
   const animeImportRun = useRef(0)
 
@@ -1181,62 +1130,36 @@ export function RecapDashboard({
     }
   }
 
-  async function handleAnimeUpload(event: ChangeEvent<HTMLInputElement>) {
-    const input = event.currentTarget
-    const file = input.files?.[0]
-    if (!file) return
+  async function handleAnimeLinkImport() {
+    const profile = animeProfile.trim()
+    if (!profile) {
+      setAnimeImportError('Enter a MyAnimeList username or list link, like myanimelist.net/animelist/Beastxen.')
+      setMode('anime')
+      return
+    }
+
     const runId = animeImportRun.current + 1
     animeImportRun.current = runId
+    setAnimeImporting(true)
+    setAnimeImportError('')
+    setMode('anime')
 
     try {
-      const text = await file.text()
-      const parsed = parseRecapAnimeCsv(text)
-      const watchedAnime = getYearAnime(parsed)
-      if (watchedAnime.length === 0) {
-        throw new RecapCsvError(`No anime watched in ${RECAP_YEAR} were found in ${file.name}.`)
-      }
-      setAnime(parsed)
-      setAnimeSource(file.name)
-      setAnimeImportError('')
-      setMode('anime')
+      const response = await fetch(`/api/myanimelist/recap?list=${encodeURIComponent(profile)}`)
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.message || 'MyAnimeList import failed.')
+      if (animeImportRun.current !== runId) return
 
-      const targets = watchedAnime.filter(animeNeedsDetails)
-      if (targets.length === 0) {
-        setAnimeImporting(false)
-        return
-      }
+      const items = (data.items ?? []) as RecapAnime[]
+      if (items.length === 0) throw new Error('That MyAnimeList list has no anime to recap.')
 
-      setAnimeImporting(true)
-      for (let index = 0; index < targets.length; index += ANIME_DETAILS_BATCH_SIZE) {
-        if (animeImportRun.current !== runId) return
-        const chunk = targets.slice(index, index + ANIME_DETAILS_BATCH_SIZE)
-        try {
-          const response = await fetch('/api/anime/details', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              items: chunk.map((entry) => ({ title: entry.name, malId: entry.malId })),
-            }),
-          })
-          if (!response.ok) continue
-          const data = (await response.json()) as { results?: AnimeDetailResults }
-          if (!data.results || animeImportRun.current !== runId) continue
-          setAnime((current) => mergeAnimeDetails(current, data.results!))
-        } catch (error) {
-          console.warn('[v0] Anime detail lookup failed:', error)
-        }
-      }
-      if (animeImportRun.current === runId) setAnimeImporting(false)
+      setAnime(items)
+      setAnimeSource(`myanimelist.net/animelist/${data.username}`)
     } catch (error) {
-      if (animeImportRun.current === runId) {
-        setAnimeImportError(
-          error instanceof RecapCsvError ? error.message : 'That CSV could not be read. Check the file and try again.',
-        )
-        setMode('anime')
-        setAnimeImporting(false)
-      }
+      if (animeImportRun.current !== runId) return
+      setAnimeImportError(error instanceof Error ? error.message : 'MyAnimeList import failed.')
     } finally {
-      input.value = ''
+      if (animeImportRun.current === runId) setAnimeImporting(false)
     }
   }
 
@@ -1247,6 +1170,7 @@ export function RecapDashboard({
       setAnimeSource(DEFAULT_ANIME_SOURCE)
       setAnimeImportError(initialAnimeError)
       setAnimeImporting(false)
+      setAnimeProfile('')
       return
     }
     if (mode === 'movies') {
@@ -1266,7 +1190,10 @@ export function RecapDashboard({
       onModeChange={setMode}
       onGamesFile={handleGamesUpload}
       onMoviesFile={handleMoviesUpload}
-      onAnimeFile={handleAnimeUpload}
+      animeProfile={animeProfile}
+      onAnimeProfileChange={setAnimeProfile}
+      onAnimeImport={handleAnimeLinkImport}
+      animeLoading={animeImporting}
       onReset={resetToDefault}
       showReset={
         mode === 'movies'
