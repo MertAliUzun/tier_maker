@@ -54,8 +54,21 @@ const HERO_HAND_SLOTS: Record<number, number[]> = {
   7: [6, 4, 2, 0, 1, 3, 5],
 }
 
+export type RecapKind = 'movie' | 'anime'
+
+export type RecapWatchItem = RecapMovie & { episodesWatched?: number }
+
 function movieCountLabel(count: number) {
   return `${count} ${count === 1 ? 'movie' : 'movies'}`
+}
+
+function watchCountLabel(count: number, kind: RecapKind) {
+  if (kind === 'anime') return `${count} anime`
+  return movieCountLabel(count)
+}
+
+function episodeCountLabel(count: number) {
+  return `${count} ${count === 1 ? 'episode' : 'episodes'}`
 }
 
 function formatBeatDate(iso: string | null) {
@@ -72,21 +85,31 @@ function scoreText(movie: RecapMovie) {
 type TooltipPayloadItem = { payload?: unknown }
 type ChartTooltipProps = { active?: boolean; payload?: TooltipPayloadItem[] }
 
-const ERA_COLORS: Record<ReleaseEraId, string> = {
+export const ERA_COLORS: Record<ReleaseEraId, string> = {
   'this-year': '#d7f35f',
   recent: '#78a9f2',
   older: '#55606f',
   unknown: '#363c46',
 }
 
-const ERA_LABELS: Record<ReleaseEraId, { name: string; range: string }> = {
+export const ERA_LABELS: Record<ReleaseEraId, { name: string; range: string }> = {
   'this-year': { name: 'This year', range: `Released in ${RECAP_YEAR}` },
   recent: { name: 'Last 7 years', range: `${RECAP_YEAR - RECENT_RELEASE_WINDOW_YEARS}–${RECAP_YEAR - 1}` },
   older: { name: 'Older films', range: `${RECAP_YEAR - RECENT_RELEASE_WINDOW_YEARS - 1} or earlier` },
   unknown: { name: 'No release date', range: 'Missing from the CSV' },
 }
 
-type MovieEraSlice = MovieEraBucket & {
+export function getEraLabels(kind: RecapKind): Record<ReleaseEraId, { name: string; range: string }> {
+  if (kind === 'movie') return ERA_LABELS
+  return {
+    'this-year': { name: 'This year', range: `Aired in ${RECAP_YEAR}` },
+    recent: { name: 'Last 7 years', range: `${RECAP_YEAR - RECENT_RELEASE_WINDOW_YEARS}–${RECAP_YEAR - 1}` },
+    older: { name: 'Older anime', range: `${RECAP_YEAR - RECENT_RELEASE_WINDOW_YEARS - 1} or earlier` },
+    unknown: { name: 'No air date', range: 'Missing from the CSV' },
+  }
+}
+
+export type MovieEraSlice = MovieEraBucket & {
   name: string
   range: string
   color: string
@@ -98,11 +121,13 @@ const ERA_TIP_WIDTH = 244
 const ERA_TIP_HALF_HEIGHT = 118
 const ERA_TIP_MAX_MOVIES = 5
 
-function MovieEraChart({ data, totalMovies }: { data: MovieEraSlice[]; totalMovies: number }) {
+function MovieEraChart({ data, totalMovies, kind = 'movie' }: { data: MovieEraSlice[]; totalMovies: number; kind?: RecapKind }) {
   const layoutRef = useRef<HTMLDivElement>(null)
   const tipId = useId()
   const [hover, setHover] = useState<{ id: ReleaseEraId; left: number; top: number; width: number } | null>(null)
   const active = hover ? data.find((slice) => slice.id === hover.id) ?? null : null
+  const countLabel = (count: number) => watchCountLabel(count, kind)
+  const subjectPlural = kind === 'anime' ? 'anime' : 'movies'
 
   function placeTip(id: ReleaseEraId, clientX: number, clientY: number) {
     const layout = layoutRef.current
@@ -129,8 +154,8 @@ function MovieEraChart({ data, totalMovies }: { data: MovieEraSlice[]; totalMovi
         <div
           className="recap-donut-chart"
           role="img"
-          aria-label={`Donut chart of when your movies were released: ${data
-            .map((slice) => `${slice.name}, ${slice.share.toFixed(0)} percent, ${movieCountLabel(slice.movieCount)}`)
+          aria-label={`Donut chart of when your ${subjectPlural} were released: ${data
+            .map((slice) => `${slice.name}, ${slice.share.toFixed(0)} percent, ${countLabel(slice.movieCount)}`)
             .join('; ')}`}
         >
           <ResponsiveContainer width="100%" height="100%">
@@ -161,7 +186,7 @@ function MovieEraChart({ data, totalMovies }: { data: MovieEraSlice[]; totalMovi
         </div>
         <div className="recap-donut-center" aria-hidden="true">
           <strong>{active ? `${active.share.toFixed(0)}%` : totalMovies}</strong>
-          <span>{active ? active.name : 'movies watched'}</span>
+          <span>{active ? active.name : `${subjectPlural} watched`}</span>
         </div>
       </div>
 
@@ -187,7 +212,7 @@ function MovieEraChart({ data, totalMovies }: { data: MovieEraSlice[]; totalMovi
                 <span className="recap-era-copy">
                   <strong>{slice.name}</strong>
                   <span>
-                    {slice.range} · {movieCountLabel(slice.movieCount)}
+                    {slice.range} · {countLabel(slice.movieCount)}
                   </span>
                 </span>
                 <span className="recap-era-share">{slice.share.toFixed(0)}%</span>
@@ -206,9 +231,11 @@ function MovieEraChart({ data, totalMovies }: { data: MovieEraSlice[]; totalMovi
         >
           <p className="recap-era-tip-title">{active.name}</p>
           <p className="recap-era-tip-line">
-            <strong>{active.share.toFixed(0)}%</strong> of your {RECAP_YEAR} movies · {movieCountLabel(active.movieCount)}
+            <strong>{active.share.toFixed(0)}%</strong> of your {RECAP_YEAR} {subjectPlural} · {countLabel(active.movieCount)}
           </p>
-          <p className="recap-era-tip-line">{active.hours} hours of runtime in this group</p>
+          <p className="recap-era-tip-line">
+            {active.hours} hours of {kind === 'anime' ? 'watch time' : 'runtime'} in this group
+          </p>
           <ul className="recap-era-tip-games">
             {active.movies.slice(0, ERA_TIP_MAX_MOVIES).map((movie) => (
               <li key={movie.id}>
@@ -229,7 +256,7 @@ function MovieEraChart({ data, totalMovies }: { data: MovieEraSlice[]; totalMovi
 
 const SCORECARD_PAGE_SIZE = 10
 
-function MovieScorecard({ movies }: { movies: RecapMovie[] }) {
+export function MovieScorecard({ movies, kind = 'movie' }: { movies: RecapWatchItem[]; kind?: RecapKind }) {
   const [page, setPage] = useState(0)
   const pageCount = Math.max(1, Math.ceil(movies.length / SCORECARD_PAGE_SIZE))
   const currentPage = Math.min(page, pageCount - 1)
@@ -238,6 +265,7 @@ function MovieScorecard({ movies }: { movies: RecapMovie[] }) {
   const firstRank = start + 1
   const lastRank = start + visible.length
   const hasPager = pageCount > 1
+  const subjectPlural = kind === 'anime' ? 'anime' : 'movies'
 
   return (
     <div className="recap-card recap-fav-card">
@@ -255,7 +283,7 @@ function MovieScorecard({ movies }: { movies: RecapMovie[] }) {
                 className="recap-month-arrow"
                 onClick={() => setPage(currentPage - 1)}
                 disabled={currentPage === 0}
-                aria-label="Previous 10 movies"
+                aria-label={`Previous 10 ${subjectPlural}`}
               >
                 <ChevronLeft aria-hidden="true" />
               </button>
@@ -267,7 +295,7 @@ function MovieScorecard({ movies }: { movies: RecapMovie[] }) {
                 className="recap-month-arrow"
                 onClick={() => setPage(currentPage + 1)}
                 disabled={currentPage >= pageCount - 1}
-                aria-label="Next 10 movies"
+                aria-label={`Next 10 ${subjectPlural}`}
               >
                 <ChevronRight aria-hidden="true" />
               </button>
@@ -276,12 +304,16 @@ function MovieScorecard({ movies }: { movies: RecapMovie[] }) {
         </div>
       </div>
       {visible.length === 0 ? (
-        <p className="recap-month-empty-note">No movies watched in {RECAP_YEAR} have a personal score yet.</p>
+        <p className="recap-month-empty-note">
+          No {subjectPlural} watched in {RECAP_YEAR} have a personal score yet.
+        </p>
       ) : (
         <ol
           key={currentPage}
           className="recap-fav-list"
-          aria-label={visible.length > 0 ? `Scored movies, ranks ${firstRank} to ${lastRank}` : 'No scored movies'}
+          aria-label={
+            visible.length > 0 ? `Scored ${subjectPlural}, ranks ${firstRank} to ${lastRank}` : `No scored ${subjectPlural}`
+          }
         >
           {visible.map((movie, index) => {
             const rank = start + index + 1
@@ -296,7 +328,10 @@ function MovieScorecard({ movies }: { movies: RecapMovie[] }) {
                     <div className="recap-fav-copy">
                       <h4>{movie.name}</h4>
                       <p>
-                        {movie.director} · {movie.releaseYear ?? 'Year unknown'} · {formatRuntime(movie.runtimeMinutes)}
+                        {movie.director} · {movie.releaseYear ?? 'Year unknown'} ·{' '}
+                        {kind === 'anime'
+                          ? episodeCountLabel(movie.episodesWatched ?? 0)
+                          : formatRuntime(movie.runtimeMinutes)}
                       </p>
                     </div>
                     <span className="recap-fav-score" aria-label={`Scored ${movie.userScore.toFixed(1)} out of 10`}>
@@ -319,29 +354,43 @@ function MovieScorecard({ movies }: { movies: RecapMovie[] }) {
   )
 }
 
-function ReleaseEraSection({ eraData, totalMovies, releasedInYear }: { eraData: MovieEraSlice[]; totalMovies: number; releasedInYear: number }) {
+export function ReleaseEraSection({
+  eraData,
+  totalMovies,
+  releasedInYear,
+  kind = 'movie',
+}: {
+  eraData: MovieEraSlice[]
+  totalMovies: number
+  releasedInYear: number
+  kind?: RecapKind
+}) {
+  const isAnime = kind === 'anime'
+  const subjectPlural = isAnime ? 'anime' : 'movies'
   return (
-    <section className="recap-section" aria-labelledby="recap-movies-era-title">
+    <section className="recap-section" aria-labelledby={`recap-${kind === 'anime' ? 'anime' : 'movies'}-era-title`}>
       <header className="recap-section-head">
         <p className="recap-kicker">Release radar</p>
-        <h2 id="recap-movies-era-title">New releases, or a deep watchlist?</h2>
+        <h2 id={`recap-${kind === 'anime' ? 'anime' : 'movies'}-era-title`}>New releases, or a deep watchlist?</h2>
         <p>
-          Every movie you watched in {RECAP_YEAR}, grouped by when it first came out: this year&apos;s releases, the
-          last {RECENT_RELEASE_WINDOW_YEARS} years, and everything older. Hover a slice — or a row — to see the movies
-          in that group.
+          Every {isAnime ? 'anime' : 'movie'} you watched in {RECAP_YEAR}, grouped by when it first came out: this
+          year&apos;s releases, the last {RECENT_RELEASE_WINDOW_YEARS} years, and everything older. Hover a slice — or a
+          row — to see the {subjectPlural} in that group.
         </p>
       </header>
       <div className="recap-card recap-chart-card recap-era-card">
         <div className="recap-card-head">
           <div>
-            <h3>When your movies were released</h3>
-            <p>Share of the {movieCountLabel(totalMovies)} watched in {RECAP_YEAR}</p>
+            <h3>{isAnime ? 'When your anime aired' : 'When your movies were released'}</h3>
+            <p>
+              Share of the {watchCountLabel(totalMovies, kind)} watched in {RECAP_YEAR}
+            </p>
           </div>
           <span className="recap-card-badge is-accent">
-            {`${releasedInYear}/${totalMovies} released in ${RECAP_YEAR}`}
+            {`${releasedInYear}/${totalMovies} ${isAnime ? 'aired' : 'released'} in ${RECAP_YEAR}`}
           </span>
         </div>
-        <MovieEraChart data={eraData} totalMovies={totalMovies} />
+        <MovieEraChart data={eraData} totalMovies={totalMovies} kind={kind} />
       </div>
     </section>
   )
@@ -504,7 +553,15 @@ type PosterHover = {
   below: boolean
 }
 
-function MovieMonthPosterChart({ months, ariaLabel }: { months: MovieMonth[]; ariaLabel: string }) {
+export function MovieMonthPosterChart({
+  months,
+  ariaLabel,
+  kind = 'movie',
+}: {
+  months: MovieMonth[]
+  ariaLabel: string
+  kind?: RecapKind
+}) {
   const containerRef = useRef<HTMLDivElement>(null)
   const tooltipId = useId()
   const [hovered, setHovered] = useState<PosterHover | null>(null)
@@ -584,7 +641,7 @@ function MovieMonthPosterChart({ months, ariaLabel }: { months: MovieMonth[]; ar
                     <button
                       type="button"
                       className={`recap-poster-tile is-other${hovered?.key === `${month.monthIndex}-other` ? ' is-open' : ''}`}
-                      aria-label={`Other in ${month.name}: ${movieCountLabel(overflow.length)}`}
+                      aria-label={`Other in ${month.name}: ${watchCountLabel(overflow.length, kind)}`}
                       aria-describedby={hovered?.key === `${month.monthIndex}-other` ? tooltipId : undefined}
                       onMouseEnter={(event) => showTip(month, null, overflow, event.currentTarget)}
                       onFocus={(event) => showTip(month, null, overflow, event.currentTarget)}
@@ -626,9 +683,13 @@ function MovieMonthPosterChart({ months, ariaLabel }: { months: MovieMonth[]; ar
               <div className="recap-poster-tip-body">
                 <p className="recap-treemap-tip-title">{hovered.movie.name}</p>
                 <p className="recap-treemap-tip-line">
-                  {hovered.movie.director} · {formatRuntime(hovered.movie.runtimeMinutes)}
+                  {kind === 'anime'
+                    ? `${hovered.movie.director} · ${episodeCountLabel((hovered.movie as RecapWatchItem).episodesWatched ?? 0)}`
+                    : `${hovered.movie.director} · ${formatRuntime(hovered.movie.runtimeMinutes)}`}
                 </p>
-                <p className="recap-treemap-tip-line">Watched {formatBeatDate(hovered.movie.watchDate)}</p>
+                <p className="recap-treemap-tip-line">
+                  {kind === 'anime' ? 'Finished' : 'Watched'} {formatBeatDate(hovered.movie.watchDate)}
+                </p>
               </div>
             </>
           ) : (
@@ -637,7 +698,7 @@ function MovieMonthPosterChart({ months, ariaLabel }: { months: MovieMonth[]; ar
                 {hovered.month.name} · Other
               </p>
               <p className="recap-treemap-tip-line">
-                <strong>{movieCountLabel(hovered.others.length)}</strong> didn&apos;t fit in the stack
+                <strong>{watchCountLabel(hovered.others.length, kind)}</strong> didn&apos;t fit in the stack
               </p>
               <ul className="recap-treemap-tip-list">
                 {hovered.others.map((movie) => (
@@ -663,15 +724,18 @@ function MovieMonthStatCell({
   open,
   onOpen,
   onClose,
+  subject = 'movie',
 }: {
   kind: MovieMonthStatKind
   month: MovieMonthSpotlight
   open: boolean
   onOpen: () => void
   onClose: () => void
+  subject?: RecapKind
 }) {
   const popoverId = useId()
   const isCount = kind === 'count'
+  const isAnime = subject === 'anime'
   const rows = [...month.timeline].sort((first, second) =>
     isCount
       ? second.runtimeMinutes - first.runtimeMinutes || first.name.localeCompare(second.name)
@@ -706,23 +770,31 @@ function MovieMonthStatCell({
         onFocus={onOpen}
         onBlur={onClose}
       >
-        <span className="recap-month-overview-label">{isCount ? 'Movies watched' : 'Average score'}</span>
+        <span className="recap-month-overview-label">
+          {isCount ? (isAnime ? 'Anime watched' : 'Movies watched') : 'Average score'}
+        </span>
         <span className="recap-month-overview-value">{isCount ? movieCount : average}</span>
         {isCount ? (
           <span className="recap-month-overview-note">
-            {movieCountLabel(movieCount)} watched
-            <span className="recap-month-overview-subnote">{formatHours(month.runtimeMinutes)} hrs runtime</span>
+            {watchCountLabel(movieCount, subject)} watched
+            <span className="recap-month-overview-subnote">
+              {formatHours(month.runtimeMinutes)} hrs {isAnime ? 'watched' : 'runtime'}
+            </span>
           </span>
         ) : (
           <span className="recap-month-overview-note">
-            {month.ratedCount === 1 ? '1 scored movie' : `${month.ratedCount} scored movies`}
+            {isAnime
+              ? `${month.ratedCount} scored anime`
+              : month.ratedCount === 1
+                ? '1 scored movie'
+                : `${month.ratedCount} scored movies`}
           </span>
         )}
       </button>
       <div id={popoverId} role="tooltip" className="recap-month-stat-popover">
         <div className="recap-month-stat-popover-inner">
           <p className="recap-month-stat-popover-title">
-            {month.name} · {isCount ? 'Runtime by movie' : 'Scores by movie'}
+            {month.name} · {isCount ? (isAnime ? 'Watch time by anime' : 'Runtime by movie') : isAnime ? 'Scores by anime' : 'Scores by movie'}
           </p>
           <ul>
             {rows.map((movie) => (
@@ -735,7 +807,13 @@ function MovieMonthStatCell({
             ))}
           </ul>
           <p className="recap-month-stat-popover-total">
-            <span>{isCount ? `Total across ${movieCountLabel(movieCount)}` : 'Average of scored movies'}</span>
+            <span>
+              {isCount
+                ? `Total across ${watchCountLabel(movieCount, subject)}`
+                : isAnime
+                  ? 'Average of scored anime'
+                  : 'Average of scored movies'}
+            </span>
             <strong>{isCount ? formatRuntime(month.runtimeMinutes) : average}</strong>
           </p>
         </div>
@@ -744,7 +822,14 @@ function MovieMonthStatCell({
   )
 }
 
-function MovieMonthCarousel({ months }: { months: MovieMonthSpotlight[] }) {
+export function MovieMonthCarousel({
+  months,
+  kind = 'movie',
+}: {
+  months: MovieMonthSpotlight[]
+  kind?: RecapKind
+}) {
+  const isAnime = kind === 'anime'
   const [activeIndex, setActiveIndex] = useState(() => {
     const firstWatched = months.findIndex((month) => month.count > 0)
     return firstWatched >= 0 ? firstWatched : 0
@@ -798,7 +883,7 @@ function MovieMonthCarousel({ months }: { months: MovieMonthSpotlight[] }) {
           <h3>{active.name}</h3>
           <p className="recap-month-range">
             {active.timeline.length > 0
-              ? `${movieCountLabel(active.timeline.length)} watched${dateRange ? ` · ${dateRange}` : ''}`
+              ? `${watchCountLabel(active.timeline.length, kind)} watched${dateRange ? ` · ${dateRange}` : ''}`
               : `Nothing watched in ${active.name} yet`}
           </p>
         </div>
@@ -833,7 +918,9 @@ function MovieMonthCarousel({ months }: { months: MovieMonthSpotlight[] }) {
       >
         {active.timeline.length === 0 ? (
           <p className="recap-month-empty-note">
-            No movies were watched in {active.name}. Pick another month below or use the arrows.
+            {isAnime
+              ? `No anime watched in ${active.name}. Pick another month below or use the arrows.`
+              : `No movies were watched in ${active.name}. Pick another month below or use the arrows.`}
           </p>
         ) : (
           <>
@@ -852,7 +939,12 @@ function MovieMonthCarousel({ months }: { months: MovieMonthSpotlight[] }) {
                     <div className="recap-month-timeline-info">
                       <p className="recap-month-timeline-name">{movie.name}</p>
                       <p className="recap-month-timeline-meta">
-                        {[movie.director, formatRuntime(movie.runtimeMinutes)].filter(Boolean).join(' · ')}
+                        {(isAnime
+                          ? [movie.director, episodeCountLabel((movie as RecapWatchItem).episodesWatched ?? 0)]
+                          : [movie.director, formatRuntime(movie.runtimeMinutes)]
+                        )
+                          .filter(Boolean)
+                          .join(' · ')}
                       </p>
                     </div>
                     <span
@@ -871,6 +963,7 @@ function MovieMonthCarousel({ months }: { months: MovieMonthSpotlight[] }) {
               <div className="recap-month-overview-grid">
                 <MovieMonthStatCell
                   kind="count"
+                  subject={kind}
                   month={active}
                   open={openStat === 'count'}
                   onOpen={() => setOpenStat('count')}
@@ -878,6 +971,7 @@ function MovieMonthCarousel({ months }: { months: MovieMonthSpotlight[] }) {
                 />
                 <MovieMonthStatCell
                   kind="score"
+                  subject={kind}
                   month={active}
                   open={openStat === 'score'}
                   onOpen={() => setOpenStat('score')}
@@ -895,7 +989,7 @@ function MovieMonthCarousel({ months }: { months: MovieMonthSpotlight[] }) {
                   </ul>
                 </div>
                 <div className="recap-month-overview-cell">
-                  <p className="recap-month-overview-label">Longest movie</p>
+                  <p className="recap-month-overview-label">{isAnime ? 'Biggest binge' : 'Longest movie'}</p>
                   {active.longest ? (
                     <div className="recap-month-longest">
                       <RecapCover name={active.longest.name} imageUrl={active.longest.imageUrl} className="recap-month-longest-cover" />
@@ -926,7 +1020,7 @@ function MovieMonthCarousel({ months }: { months: MovieMonthSpotlight[] }) {
               id={`${pickerId}-tab-${month.monthIndex}`}
               aria-selected={isActive}
               aria-controls={panelId}
-              aria-label={`${month.name}: ${movieCountLabel(month.count)} watched`}
+              aria-label={`${month.name}: ${watchCountLabel(month.count, kind)} watched`}
               tabIndex={isActive ? 0 : -1}
               className={`recap-month-tab${isActive ? ' is-active' : ''}${month.count === 0 ? ' is-empty' : ''}`}
               onClick={() => selectMonth(index)}

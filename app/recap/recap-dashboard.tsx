@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
+
 import type { ChangeEvent, CSSProperties, KeyboardEvent, ReactNode } from 'react'
 import {
   AlertCircle,
@@ -33,35 +34,93 @@ import {
   getRecapSummary,
   getReleaseEraBreakdown,
   getTopRatedGames,
+  getYearAnime,
   getYearGames,
   getYearMovies,
   MONTH_NAMES,
   RECAP_YEAR,
   RECENT_RELEASE_WINDOW_YEARS,
   RecapCsvError,
+  parseRecapAnimeCsv,
   parseRecapCsv,
   parseRecapMoviesCsv,
   type DeveloperEntry,
   type GenreSlice,
   type MonthSpotlight,
+  type RecapAnime,
   type RecapGame,
   type RecapMovie,
   type ReleaseEraBucket,
   type ReleaseEraId,
 } from '../../lib/recap'
+import { AnimeRecap } from './recap-anime'
 import { MoviesRecap } from './recap-movies'
 import { RecapCover, RecapImportControls, type RecapMode } from './recap-ui'
 
 const DEFAULT_GAMES_SOURCE = 'data/games.csv'
 const DEFAULT_MOVIES_SOURCE = 'data/movies.csv'
+const DEFAULT_ANIME_SOURCE = 'data/anime.csv'
+const ANIME_DETAILS_BATCH_SIZE = 8
 
 const GENRE_COLORS = ['#d7f35f', '#78a9f2', '#e4f3a0', '#a9c4f4', '#7d8795', '#4d5563', '#363c46']
 
 type RecapDashboardProps = {
   initialGames: RecapGame[]
   initialMovies?: RecapMovie[]
+  initialAnime?: RecapAnime[]
   initialError?: string
   initialMoviesError?: string
+  initialAnimeError?: string
+}
+
+type AnimeDetail = {
+  genres: string[]
+  imageUrl: string | null
+  episodes: number | null
+  episodeMinutes: number | null
+  releaseDate: string | null
+}
+
+type AnimeDetailResults = Record<string, AnimeDetail | null>
+
+function animeNeedsDetails(entry: RecapAnime) {
+  return (
+    entry.genres.length === 0 ||
+    !entry.imageUrl ||
+    !entry.episodeMinutesKnown ||
+    entry.totalEpisodes === 0 ||
+    entry.releaseDate === null
+  )
+}
+
+function mergeAnimeDetails(entries: RecapAnime[], results: AnimeDetailResults) {
+  return entries.map((entry) => {
+    const detail = results[entry.name]
+    if (!detail) return entry
+
+    const genres = entry.genres.length > 0 ? entry.genres : detail.genres
+    const imageUrl = entry.imageUrl || detail.imageUrl || ''
+    const totalEpisodes = entry.totalEpisodes > 0 ? entry.totalEpisodes : detail.episodes ?? entry.totalEpisodes
+    const episodeMinutes = entry.episodeMinutesKnown
+      ? entry.episodeMinutes
+      : detail.episodeMinutes ?? entry.episodeMinutes
+    const episodeMinutesKnown = entry.episodeMinutesKnown || detail.episodeMinutes !== null
+    const releaseDate = entry.releaseDate ?? detail.releaseDate
+    const detailYear = detail.releaseDate ? Number(detail.releaseDate.slice(0, 4)) : Number.NaN
+    const releaseYear = entry.releaseYear ?? (Number.isNaN(detailYear) ? null : detailYear)
+
+    return {
+      ...entry,
+      genres,
+      imageUrl,
+      totalEpisodes,
+      episodeMinutes,
+      episodeMinutesKnown,
+      watchMinutes: entry.episodesWatched * episodeMinutes,
+      releaseDate,
+      releaseYear,
+    }
+  })
 }
 
 type GenreChartSlice = GenreSlice & { color: string; share: number; hours: string }
@@ -944,17 +1003,26 @@ function MonthCarousel({ months }: { months: MonthSpotlight[] }) {
 export function RecapDashboard({
   initialGames,
   initialMovies = [],
+  initialAnime = [],
   initialError = '',
   initialMoviesError = '',
+  initialAnimeError = '',
 }: RecapDashboardProps) {
-  const [mode, setMode] = useState<RecapMode>(initialGames.length > 0 ? 'games' : 'movies')
+  const [mode, setMode] = useState<RecapMode>(
+    initialGames.length > 0 ? 'games' : initialMovies.length > 0 ? 'movies' : 'anime',
+  )
   const [games, setGames] = useState(initialGames)
   const [movies, setMovies] = useState(initialMovies)
+  const [anime, setAnime] = useState(initialAnime)
   const [source, setSource] = useState(DEFAULT_GAMES_SOURCE)
   const [movieSource, setMovieSource] = useState(DEFAULT_MOVIES_SOURCE)
+  const [animeSource, setAnimeSource] = useState(DEFAULT_ANIME_SOURCE)
   const [importError, setImportError] = useState(initialError)
   const [movieImportError, setMovieImportError] = useState(initialMoviesError)
+  const [animeImportError, setAnimeImportError] = useState(initialAnimeError)
+  const [animeImporting, setAnimeImporting] = useState(false)
   const [activeHandCard, setActiveHandCard] = useState<number | null>(null)
+  const animeImportRun = useRef(0)
 
   const yearGames = useMemo(() => getYearGames(games), [games])
 
@@ -1113,7 +1181,74 @@ export function RecapDashboard({
     }
   }
 
+  async function handleAnimeUpload(event: ChangeEvent<HTMLInputElement>) {
+    const input = event.currentTarget
+    const file = input.files?.[0]
+    if (!file) return
+    const runId = animeImportRun.current + 1
+    animeImportRun.current = runId
+
+    try {
+      const text = await file.text()
+      const parsed = parseRecapAnimeCsv(text)
+      const watchedAnime = getYearAnime(parsed)
+      if (watchedAnime.length === 0) {
+        throw new RecapCsvError(`No anime watched in ${RECAP_YEAR} were found in ${file.name}.`)
+      }
+      setAnime(parsed)
+      setAnimeSource(file.name)
+      setAnimeImportError('')
+      setMode('anime')
+
+      const targets = watchedAnime.filter(animeNeedsDetails)
+      if (targets.length === 0) {
+        setAnimeImporting(false)
+        return
+      }
+
+      setAnimeImporting(true)
+      for (let index = 0; index < targets.length; index += ANIME_DETAILS_BATCH_SIZE) {
+        if (animeImportRun.current !== runId) return
+        const chunk = targets.slice(index, index + ANIME_DETAILS_BATCH_SIZE)
+        try {
+          const response = await fetch('/api/anime/details', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              items: chunk.map((entry) => ({ title: entry.name, malId: entry.malId })),
+            }),
+          })
+          if (!response.ok) continue
+          const data = (await response.json()) as { results?: AnimeDetailResults }
+          if (!data.results || animeImportRun.current !== runId) continue
+          setAnime((current) => mergeAnimeDetails(current, data.results!))
+        } catch (error) {
+          console.warn('[v0] Anime detail lookup failed:', error)
+        }
+      }
+      if (animeImportRun.current === runId) setAnimeImporting(false)
+    } catch (error) {
+      if (animeImportRun.current === runId) {
+        setAnimeImportError(
+          error instanceof RecapCsvError ? error.message : 'That CSV could not be read. Check the file and try again.',
+        )
+        setMode('anime')
+        setAnimeImporting(false)
+      }
+    } finally {
+      input.value = ''
+    }
+  }
+
   function resetToDefault() {
+    if (mode === 'anime') {
+      animeImportRun.current += 1
+      setAnime(initialAnime)
+      setAnimeSource(DEFAULT_ANIME_SOURCE)
+      setAnimeImportError(initialAnimeError)
+      setAnimeImporting(false)
+      return
+    }
     if (mode === 'movies') {
       setMovies(initialMovies)
       setMovieSource(DEFAULT_MOVIES_SOURCE)
@@ -1131,8 +1266,15 @@ export function RecapDashboard({
       onModeChange={setMode}
       onGamesFile={handleGamesUpload}
       onMoviesFile={handleMoviesUpload}
+      onAnimeFile={handleAnimeUpload}
       onReset={resetToDefault}
-      showReset={mode === 'movies' ? movieSource !== DEFAULT_MOVIES_SOURCE : source !== DEFAULT_GAMES_SOURCE}
+      showReset={
+        mode === 'movies'
+          ? movieSource !== DEFAULT_MOVIES_SOURCE
+          : mode === 'anime'
+            ? animeSource !== DEFAULT_ANIME_SOURCE
+            : source !== DEFAULT_GAMES_SOURCE
+      }
     />
   )
 
@@ -1176,6 +1318,13 @@ export function RecapDashboard({
       <div className="workspace recap-workspace">
         {mode === 'movies' ? (
           <MoviesRecap movies={movies} controls={controls} importError={movieImportError} />
+        ) : mode === 'anime' ? (
+          <AnimeRecap
+            anime={anime}
+            controls={controls}
+            importError={animeImportError}
+            importing={animeImporting}
+          />
         ) : yearGames.length === 0 || heroTopGames.length === 0 ? (
           <section className="recap-empty">
             <p className="recap-kicker">Nothing to recap yet</p>
@@ -1341,8 +1490,7 @@ export function RecapDashboard({
               </div>
             </section>
 
-            <div className="recap-split">
-              <section className="recap-section" aria-labelledby="recap-hours-title">
+            <section className="recap-section" aria-labelledby="recap-hours-title">
                 <header className="recap-section-head">
                   <p className="recap-kicker">Time well spent</p>
                   <h2 id="recap-hours-title">Where your hours went.</h2>
@@ -1485,7 +1633,6 @@ export function RecapDashboard({
                   </div>
                 </div>
               </section>
-            </div>
 
             <section className="recap-section" aria-labelledby="recap-studios-title">
               <header className="recap-section-head">

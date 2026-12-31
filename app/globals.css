@@ -2370,6 +2370,13 @@ body {
   margin-top: 1px;
 }
 
+.recap-import-status {
+  margin: 10px 0 0;
+  color: var(--recap-blue);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
 .recap-hero-hand {
   --card-overlap: -0.6;
   --tilt-step: 5deg;
@@ -4360,7 +4367,7 @@ body {
   line-height: 1.05;
 }
 
-.recap-empty > p:not(.recap-kicker):not(.recap-import-error) {
+.recap-empty > p:not(.recap-kicker):not(.recap-import-error):not(.recap-import-status) {
   margin: 14px 0 0;
   color: var(--ui-muted);
   font-size: 14px;

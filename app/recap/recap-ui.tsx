@@ -2,9 +2,9 @@
 
 import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
-import { Clapperboard, Gamepad2, RotateCcw, Upload } from 'lucide-react'
+import { Clapperboard, Gamepad2, RotateCcw, Tv, Upload } from 'lucide-react'
 
-export type RecapMode = 'games' | 'movies'
+export type RecapMode = 'games' | 'movies' | 'anime'
 
 function initialsFor(name: string) {
   return name
@@ -80,6 +80,7 @@ export function RecapImportControls({
   onModeChange,
   onGamesFile,
   onMoviesFile,
+  onAnimeFile,
   onReset,
   showReset,
 }: {
@@ -87,6 +88,7 @@ export function RecapImportControls({
   onModeChange: (mode: RecapMode) => void
   onGamesFile: (event: ChangeEvent<HTMLInputElement>) => void
   onMoviesFile: (event: ChangeEvent<HTMLInputElement>) => void
+  onAnimeFile: (event: ChangeEvent<HTMLInputElement>) => void
   onReset: () => void
   showReset: boolean
 }) {
@@ -111,10 +113,20 @@ export function RecapImportControls({
           <Clapperboard aria-hidden="true" />
           Movies
         </button>
+        <button
+          type="button"
+          aria-pressed={mode === 'anime'}
+          className={`recap-mode-tab${mode === 'anime' ? ' is-active' : ''}`}
+          onClick={() => onModeChange('anime')}
+        >
+          <Tv aria-hidden="true" />
+          Anime
+        </button>
       </div>
       <div className="recap-hero-actions">
         <ImportCsvButton label="Import games CSV" onFileChange={onGamesFile} />
         <ImportCsvButton label="Import movies CSV" onFileChange={onMoviesFile} />
+        <ImportCsvButton label="Import anime CSV" onFileChange={onAnimeFile} />
         {showReset ? (
           <button type="button" className="recap-reset-button" onClick={onReset}>
             <RotateCcw aria-hidden="true" />

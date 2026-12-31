@@ -868,6 +868,413 @@ export type MovieEraBucket = {
   movies: RecapMovie[]
 }
 
+export const ANIME_CSV_COLUMNS = [
+  'title',
+  'studio',
+  'release date',
+  'episodes',
+  'episodes watched',
+  'episode duration',
+  'score',
+  'status',
+  'finish date',
+  'genres',
+  'image link',
+] as const
+
+export const ANIME_DEFAULT_EPISODE_MINUTES = 24
+
+export type RecapAnime = {
+  id: string
+  malId: number | null
+  name: string
+  studio: string
+  releaseDate: string | null
+  releaseYear: number | null
+  totalEpisodes: number
+  episodesWatched: number
+  episodeMinutes: number
+  episodeMinutesKnown: boolean
+  watchMinutes: number
+  watched: boolean
+  imageUrl: string
+  watchDate: string | null
+  watchYear: number | null
+  watchMonthIndex: number | null
+  userScore: number
+  genres: string[]
+  status: string
+}
+
+function normalizeHeaderKey(value: string) {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/^entry[.\s_/]+/, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+}
+
+function parseAnimeDate(value: string) {
+  const trimmed = value.trim()
+  if (!trimmed) return null
+
+  const direct = parseDate(trimmed)
+  if (direct) return direct
+
+  const rangeStart = trimmed.split(/\s+(?:to|until|–|—)\s+/i)[0]?.trim()
+  if (rangeStart && rangeStart !== trimmed) {
+    const fromRange = parseDate(rangeStart)
+    if (fromRange) return fromRange
+  }
+
+  const yearMatch = trimmed.match(/(?:19|20)\d{2}/)
+  return yearMatch ? { year: Number(yearMatch[0]), monthIndex: 0, iso: `${yearMatch[0]}-01-01` } : null
+}
+
+function toWholeNumber(value: string) {
+  const parsed = parseNumber(value)
+  return Number.isNaN(parsed) ? 0 : Math.max(0, Math.round(parsed))
+}
+
+export function parseRecapAnimeCsv(text: string): RecapAnime[] {
+  const rows = parseCsvRows(text)
+  if (rows.length < 2) {
+    throw new RecapCsvError('That CSV does not contain any anime rows.')
+  }
+
+  const headers = rows[0].map(normalizeHeaderKey)
+  const indexOfAny = (...aliases: string[]) => {
+    for (const alias of aliases) {
+      const index = headers.indexOf(alias)
+      if (index >= 0) return index
+    }
+    return -1
+  }
+
+  const titleIndex = indexOfAny('title', 'anime title', 'anime name', 'name', 'english title', 'series')
+  if (titleIndex < 0) {
+    throw new RecapCsvError('CSV is missing a title column: title, anime title, or name.')
+  }
+
+  const studioIndex = indexOfAny('studio', 'studios', 'studio name', 'animation studio', 'producer')
+  const releaseIndex = indexOfAny('release date', 'aired', 'aired from', 'air date', 'premiered', 'premiere date', 'start date', 'year', 'release year', 'season year')
+  const malIdIndex = indexOfAny('mal id', 'malid', 'myanimelist id', 'myanimelist anime id')
+  const episodesIndex = indexOfAny('episodes', 'total episodes', 'episode count', 'num episodes')
+  const watchedIndex = indexOfAny('episodes watched', 'watched episodes', 'episodes seen', 'num episodes watched', 'progress', 'episodes watched count')
+  const durationIndex = indexOfAny('episode duration', 'duration', 'episode length', 'minutes per episode', 'runtime', 'runtime per episode')
+  const scoreIndex = indexOfAny('score', 'user score', 'my score', 'rating', 'my rating', 'user rating', 'stars')
+  const statusIndex = indexOfAny('status', 'watch status', 'my status')
+  const watchedFlagIndex = indexOfAny('watched', 'completed', 'finished')
+  const finishIndex = indexOfAny('finish date', 'finished date', 'completed date', 'date completed', 'date finished', 'watch date', 'watched date', 'end date', 'last watched', 'last updated')
+  const startIndex = indexOfAny('watch start date', 'started watching', 'watching start date', 'started date')
+  const genresIndex = indexOfAny('genres', 'genre', 'tags')
+  const imageIndex = indexOfAny('image link', 'image url', 'image', 'cover', 'cover image', 'cover url', 'picture', 'poster', 'images jpg image url', 'images webp image url', 'main picture medium')
+
+  const anime: RecapAnime[] = []
+
+  rows.slice(1).forEach((row, rowIndex) => {
+    const cellAt = (index: number) => (index >= 0 ? row[index]?.trim() ?? '' : '')
+    const name = cellAt(titleIndex)
+    if (!name) return
+
+    const statusRaw = cellAt(statusIndex).toLowerCase().replace(/[^a-z]+/g, '_').replace(/^_|_$/g, '')
+    const status = statusRaw || 'unknown'
+    const explicitWatched = watchedFlagIndex >= 0 ? parseWatched(cellAt(watchedFlagIndex)) : null
+    const released = parseAnimeDate(cellAt(releaseIndex))
+    const finished = parseAnimeDate(cellAt(finishIndex))
+    const started = parseAnimeDate(cellAt(startIndex))
+
+    const totalEpisodes = toWholeNumber(cellAt(episodesIndex))
+    let episodesWatched = watchedIndex >= 0 ? toWholeNumber(cellAt(watchedIndex)) : totalEpisodes
+    const isCompleted = status === 'completed' || status === 'complete' || status === 'finished'
+    const isActive = isCompleted || status === 'watching' || status === 'rewatching' || status === 'current'
+    if (episodesWatched === 0 && totalEpisodes > 0 && (isCompleted || explicitWatched === true)) {
+      episodesWatched = totalEpisodes
+    }
+    const resolvedTotalEpisodes = totalEpisodes > 0 ? totalEpisodes : episodesWatched
+
+    const durationRaw = cellAt(durationIndex)
+    const parsedDuration = parseRuntime(durationRaw)
+    const episodeMinutesKnown = parsedDuration > 0
+    const episodeMinutes = episodeMinutesKnown ? parsedDuration : ANIME_DEFAULT_EPISODE_MINUTES
+
+    const watched =
+      explicitWatched !== null
+        ? explicitWatched || isCompleted
+        : isActive || (episodesWatched > 0 && status !== 'plan_to_watch' && status !== 'dropped')
+
+    const scoreRaw = parseNumber(cellAt(scoreIndex))
+    const scoreHeader = scoreIndex >= 0 ? headers[scoreIndex] : ''
+    let normalizedScoreRaw = scoreRaw
+    if (!Number.isNaN(scoreRaw) && scoreRaw > 0 && scoreRaw <= 5 && scoreHeader.includes('star')) {
+      normalizedScoreRaw = scoreRaw * 2
+    }
+
+    const watchedOn = finished ?? started
+    const malIdRaw = toWholeNumber(cellAt(malIdIndex))
+
+    anime.push({
+      id: `anime-${rowIndex}-${name.toLocaleLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+      malId: malIdRaw > 0 ? malIdRaw : null,
+      name,
+      studio: cellAt(studioIndex) || 'Unknown studio',
+      releaseDate: released?.iso ?? null,
+      releaseYear: released?.year ?? null,
+      totalEpisodes: resolvedTotalEpisodes,
+      episodesWatched,
+      episodeMinutes,
+      episodeMinutesKnown,
+      watchMinutes: episodesWatched * episodeMinutes,
+      watched,
+      imageUrl: normalizeImageUrl(cellAt(imageIndex)),
+      watchDate: watchedOn?.iso ?? null,
+      watchYear: watchedOn?.year ?? null,
+      watchMonthIndex: watchedOn?.monthIndex ?? null,
+      userScore: normalizeScore(normalizedScoreRaw),
+      genres: splitList(cellAt(genresIndex)),
+      status,
+    })
+  })
+
+  if (anime.length === 0) {
+    throw new RecapCsvError('That CSV does not contain any anime with a title.')
+  }
+
+  return anime
+}
+
+export function getYearAnime(anime: RecapAnime[], year = RECAP_YEAR) {
+  return anime.filter(
+    (entry) =>
+      entry.watched &&
+      entry.episodesWatched > 0 &&
+      (entry.watchYear === year || (entry.watchYear === null && entry.watchMonthIndex === null)),
+  )
+}
+
+export function getTopRatedAnime(anime: RecapAnime[], limit?: number) {
+  return [...anime]
+    .filter((entry) => entry.userScore > 0)
+    .sort(
+      (first, second) =>
+        second.userScore - first.userScore ||
+        second.episodesWatched - first.episodesWatched ||
+        (second.watchDate ?? '').localeCompare(first.watchDate ?? '') ||
+        first.name.localeCompare(second.name),
+    )
+    .slice(0, limit)
+}
+
+export function getMostWatchedAnime(anime: RecapAnime[], limit = 10) {
+  return [...anime]
+    .filter((entry) => entry.episodesWatched > 0)
+    .sort(
+      (first, second) =>
+        second.episodesWatched - first.episodesWatched ||
+        second.watchMinutes - first.watchMinutes ||
+        second.userScore - first.userScore ||
+        first.name.localeCompare(second.name),
+    )
+    .slice(0, limit)
+}
+
+export function getAnimeRecapSummary(anime: RecapAnime[]) {
+  const hoursMinutes = anime.reduce((sum, entry) => sum + entry.watchMinutes, 0)
+  const rated = anime.filter((entry) => entry.userScore > 0)
+  const averageScore = rated.length > 0 ? rated.reduce((sum, entry) => sum + entry.userScore, 0) / rated.length : 0
+  const totalEpisodes = anime.reduce((sum, entry) => sum + entry.episodesWatched, 0)
+
+  return {
+    animeCount: anime.length,
+    totalWatchMinutes: hoursMinutes,
+    totalEpisodes,
+    averageScore,
+    ratedCount: rated.length,
+  }
+}
+
+export type AnimeGenreEntry = {
+  name: string
+  count: number
+  watchMinutes: number
+  anime: RecapAnime[]
+}
+
+export function getAnimeGenreBreakdown(anime: RecapAnime[]) {
+  const totals = new Map<string, { name: string; watchMinutes: number; anime: Map<string, RecapAnime> }>()
+
+  for (const entry of anime) {
+    const primaryGenre = entry.genres[0]
+    if (!primaryGenre) continue
+    const key = primaryGenre.toLocaleLowerCase()
+    const total = totals.get(key) ?? { name: primaryGenre, watchMinutes: 0, anime: new Map<string, RecapAnime>() }
+    total.watchMinutes += entry.watchMinutes
+    total.anime.set(entry.id, entry)
+    totals.set(key, total)
+  }
+
+  return [...totals.values()]
+    .map<AnimeGenreEntry>((entry) => ({
+      name: entry.name,
+      count: entry.anime.size,
+      watchMinutes: entry.watchMinutes,
+      anime: [...entry.anime.values()].sort(
+        (first, second) => second.watchMinutes - first.watchMinutes || first.name.localeCompare(second.name),
+      ),
+    }))
+    .sort(
+      (first, second) =>
+        second.watchMinutes - first.watchMinutes ||
+        second.count - first.count ||
+        first.name.localeCompare(second.name),
+    )
+}
+
+export type AnimeMonth = {
+  monthIndex: number
+  label: string
+  name: string
+  count: number
+  watchMinutes: number
+  anime: RecapAnime[]
+}
+
+export function getAnimeMonthlyBreakdown(anime: RecapAnime[]) {
+  const months: AnimeMonth[] = MONTH_LABELS.map((label, monthIndex) => ({
+    monthIndex,
+    label,
+    name: MONTH_NAMES[monthIndex],
+    count: 0,
+    watchMinutes: 0,
+    anime: [],
+  }))
+
+  for (const entry of anime) {
+    if (entry.watchMonthIndex === null || entry.watchMonthIndex < 0 || entry.watchMonthIndex > 11) continue
+    const month = months[entry.watchMonthIndex]
+    month.count += 1
+    month.watchMinutes += entry.watchMinutes
+    month.anime.push(entry)
+  }
+
+  for (const month of months) {
+    month.anime.sort(
+      (first, second) =>
+        (first.watchDate ?? '').localeCompare(second.watchDate ?? '') || first.name.localeCompare(second.name),
+    )
+  }
+
+  return months
+}
+
+export type AnimeMonthSpotlight = {
+  monthIndex: number
+  label: string
+  name: string
+  count: number
+  watchMinutes: number
+  ratedCount: number
+  averageScore: number
+  timeline: RecapAnime[]
+  featured: RecapAnime[]
+  usingTopFallback: boolean
+  topRated: RecapAnime[]
+  longest: RecapAnime | null
+  firstWatchedOn: string | null
+  lastWatchedOn: string | null
+}
+
+function compareAnimeByScore(first: RecapAnime, second: RecapAnime) {
+  return (
+    second.userScore - first.userScore ||
+    second.watchMinutes - first.watchMinutes ||
+    (first.watchDate ?? '').localeCompare(second.watchDate ?? '') ||
+    first.name.localeCompare(second.name)
+  )
+}
+
+export function getAnimeMonthSpotlights(months: AnimeMonth[]): AnimeMonthSpotlight[] {
+  return months.map((month) => {
+    const timeline = month.anime
+    const rated = timeline.filter((entry) => entry.userScore > 0)
+    const averageScore = rated.length > 0 ? rated.reduce((sum, entry) => sum + entry.userScore, 0) / rated.length : 0
+    const qualified = timeline.filter((entry) => entry.userScore >= MONTH_HIGHLIGHT_MIN_RATING)
+    const usingTopFallback = qualified.length < MONTH_HIGHLIGHT_MIN_COUNT
+    const highlightedIds = new Set(
+      (usingTopFallback ? [...timeline].sort(compareAnimeByScore).slice(0, MONTH_HIGHLIGHT_MIN_COUNT) : qualified).map(
+        (entry) => entry.id,
+      ),
+    )
+    const featured = timeline.filter((entry) => highlightedIds.has(entry.id))
+    const longest =
+      [...timeline].sort(
+        (first, second) => second.watchMinutes - first.watchMinutes || first.name.localeCompare(second.name),
+      )[0] ?? null
+
+    return {
+      monthIndex: month.monthIndex,
+      label: month.label,
+      name: month.name,
+      count: month.count,
+      watchMinutes: month.watchMinutes,
+      ratedCount: rated.length,
+      averageScore,
+      timeline,
+      featured,
+      usingTopFallback,
+      topRated: [...rated].sort(compareAnimeByScore).slice(0, 3),
+      longest,
+      firstWatchedOn: timeline[0]?.watchDate ?? null,
+      lastWatchedOn: timeline[timeline.length - 1]?.watchDate ?? null,
+    }
+  })
+}
+
+export type AnimeEraBucket = {
+  id: ReleaseEraId
+  animeCount: number
+  watchMinutes: number
+  anime: RecapAnime[]
+}
+
+export function getAnimeReleaseEraBreakdown(anime: RecapAnime[], year = RECAP_YEAR): AnimeEraBucket[] {
+  const buckets: Record<ReleaseEraId, AnimeEraBucket> = {
+    'this-year': { id: 'this-year', animeCount: 0, watchMinutes: 0, anime: [] },
+    recent: { id: 'recent', animeCount: 0, watchMinutes: 0, anime: [] },
+    older: { id: 'older', animeCount: 0, watchMinutes: 0, anime: [] },
+    unknown: { id: 'unknown', animeCount: 0, watchMinutes: 0, anime: [] },
+  }
+
+  for (const entry of anime) {
+    const releaseYear = entry.releaseYear ?? Number.NaN
+    const id: ReleaseEraId = Number.isNaN(releaseYear)
+      ? 'unknown'
+      : releaseYear >= year
+        ? 'this-year'
+        : releaseYear >= year - RECENT_RELEASE_WINDOW_YEARS
+          ? 'recent'
+          : 'older'
+    const bucket = buckets[id]
+    bucket.animeCount += 1
+    bucket.watchMinutes += entry.watchMinutes
+    bucket.anime.push(entry)
+  }
+
+  for (const bucket of Object.values(buckets)) {
+    bucket.anime.sort(
+      (first, second) =>
+        second.userScore - first.userScore ||
+        second.episodesWatched - first.episodesWatched ||
+        first.name.localeCompare(second.name),
+    )
+  }
+
+  return (['this-year', 'recent', 'older', 'unknown'] as const)
+    .map((id) => buckets[id])
+    .filter((bucket) => bucket.animeCount > 0)
+}
+
 export function getMovieReleaseEraBreakdown(movies: RecapMovie[], year = RECAP_YEAR): MovieEraBucket[] {
   const buckets: Record<ReleaseEraId, MovieEraBucket> = {
     'this-year': { id: 'this-year', movieCount: 0, runtimeMinutes: 0, movies: [] },

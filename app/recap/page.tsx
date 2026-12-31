@@ -1,13 +1,20 @@
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import type { Metadata } from 'next'
-import { parseRecapCsv, parseRecapMoviesCsv, type RecapGame, type RecapMovie } from '../../lib/recap'
+import {
+  parseRecapAnimeCsv,
+  parseRecapCsv,
+  parseRecapMoviesCsv,
+  type RecapAnime,
+  type RecapGame,
+  type RecapMovie,
+} from '../../lib/recap'
 import { RecapDashboard } from './recap-dashboard'
 
 export const metadata: Metadata = {
   title: '2026 Recap — tierly',
   description:
-    'Your year in games and movies: top-rated favorites, genres, studios, production companies, franchises, and month-by-month highlights.',
+    'Your year in games, movies, and anime: top-rated favorites, genres, studios, production companies, franchises, and month-by-month highlights.',
 }
 
 export const dynamic = 'force-dynamic'
@@ -21,6 +28,8 @@ export default async function RecapPage() {
   let initialError = ''
   let movies: RecapMovie[] = []
   let initialMoviesError = ''
+  let anime: RecapAnime[] = []
+  let initialAnimeError = ''
 
   try {
     const csv = await readFile(path.join(process.cwd(), 'data', 'games.csv'), 'utf8')
@@ -40,12 +49,24 @@ export default async function RecapPage() {
     }
   }
 
+  try {
+    const csv = await readFile(path.join(process.cwd(), 'data', 'anime.csv'), 'utf8')
+    anime = parseRecapAnimeCsv(csv)
+  } catch (error) {
+    if (!isMissingFile(error)) {
+      initialAnimeError =
+        error instanceof Error ? error.message : 'The anime recap CSV could not be read. Check data/anime.csv and try again.'
+    }
+  }
+
   return (
     <RecapDashboard
       initialGames={games}
       initialMovies={movies}
+      initialAnime={anime}
       initialError={initialError}
       initialMoviesError={initialMoviesError}
+      initialAnimeError={initialAnimeError}
     />
   )
 }
