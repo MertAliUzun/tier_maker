@@ -4,13 +4,10 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { ChangeEvent, CSSProperties, KeyboardEvent, ReactNode } from 'react'
 import {
   AlertCircle,
-  ArrowUpRight,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   Layers3,
-  RotateCcw,
-  Upload,
 } from 'lucide-react'
 import {
   Bar,
@@ -37,26 +34,34 @@ import {
   getReleaseEraBreakdown,
   getTopRatedGames,
   getYearGames,
+  getYearMovies,
   MONTH_NAMES,
   RECAP_YEAR,
   RECENT_RELEASE_WINDOW_YEARS,
   RecapCsvError,
   parseRecapCsv,
+  parseRecapMoviesCsv,
   type DeveloperEntry,
   type GenreSlice,
   type MonthSpotlight,
   type RecapGame,
+  type RecapMovie,
   type ReleaseEraBucket,
   type ReleaseEraId,
 } from '../../lib/recap'
+import { MoviesRecap } from './recap-movies'
+import { RecapCover, RecapImportControls, type RecapMode } from './recap-ui'
 
-const DEFAULT_SOURCE = 'data/games.csv'
+const DEFAULT_GAMES_SOURCE = 'data/games.csv'
+const DEFAULT_MOVIES_SOURCE = 'data/movies.csv'
 
 const GENRE_COLORS = ['#d7f35f', '#78a9f2', '#e4f3a0', '#a9c4f4', '#7d8795', '#4d5563', '#363c46']
 
 type RecapDashboardProps = {
   initialGames: RecapGame[]
+  initialMovies?: RecapMovie[]
   initialError?: string
+  initialMoviesError?: string
 }
 
 type GenreChartSlice = GenreSlice & { color: string; share: number; hours: string }
@@ -90,15 +95,6 @@ function gameCountLabel(count: number) {
   return `${count} ${count === 1 ? 'game' : 'games'}`
 }
 
-function initialsFor(name: string) {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((word) => word[0]?.toUpperCase() ?? '')
-    .join('')
-}
-
 function GameCover({
   game,
   className,
@@ -108,53 +104,7 @@ function GameCover({
   className: string
   decorative?: boolean
 }) {
-  const [failed, setFailed] = useState(false)
-  const imageRef = useRef<HTMLImageElement>(null)
-
-  useEffect(() => {
-    setFailed(false)
-    const image = imageRef.current
-    if (image && image.complete && image.naturalWidth === 0) {
-      setFailed(true)
-    }
-  }, [game.imageUrl])
-
-  if (!game.imageUrl || failed) {
-    return (
-      <span className={`recap-cover-fallback ${className}`} aria-hidden="true">
-        {initialsFor(game.name)}
-      </span>
-    )
-  }
-
-  return (
-    <img
-      ref={imageRef}
-      className={className}
-      src={game.imageUrl}
-      alt={decorative ? '' : `${game.name} cover art`}
-      loading="lazy"
-      decoding="async"
-      aria-hidden={decorative || undefined}
-      onError={() => setFailed(true)}
-    />
-  )
-}
-
-function ImportCsvButton({
-  onFileChange,
-  label = 'Import CSV',
-}: {
-  onFileChange: (event: ChangeEvent<HTMLInputElement>) => void
-  label?: string
-}) {
-  return (
-    <label className="recap-import-button">
-      <Upload aria-hidden="true" />
-      <span>{label}</span>
-      <input type="file" accept=".csv,text/csv" onChange={onFileChange} />
-    </label>
-  )
+  return <RecapCover name={game.name} imageUrl={game.imageUrl} className={className} decorative={decorative} />
 }
 
 function MostPlayedTick({ x, y, payload, games }: { x?: number; y?: number; payload?: { value?: string }; games: RecapGame[] }) {
@@ -699,6 +649,7 @@ const HERO_HAND_SLOTS: Record<number, number[]> = {
   4: [2, 0, 1, 3],
   5: [3, 2, 0, 1, 4],
   6: [4, 2, 0, 1, 3, 5],
+  7: [6, 4, 2, 0, 1, 3, 5],
 }
 
 function Scorecard({ games }: { games: RecapGame[] }) {
@@ -990,17 +941,26 @@ function MonthCarousel({ months }: { months: MonthSpotlight[] }) {
   )
 }
 
-export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboardProps) {
+export function RecapDashboard({
+  initialGames,
+  initialMovies = [],
+  initialError = '',
+  initialMoviesError = '',
+}: RecapDashboardProps) {
+  const [mode, setMode] = useState<RecapMode>(initialGames.length > 0 ? 'games' : 'movies')
   const [games, setGames] = useState(initialGames)
-  const [source, setSource] = useState(DEFAULT_SOURCE)
+  const [movies, setMovies] = useState(initialMovies)
+  const [source, setSource] = useState(DEFAULT_GAMES_SOURCE)
+  const [movieSource, setMovieSource] = useState(DEFAULT_MOVIES_SOURCE)
   const [importError, setImportError] = useState(initialError)
+  const [movieImportError, setMovieImportError] = useState(initialMoviesError)
   const [activeHandCard, setActiveHandCard] = useState<number | null>(null)
 
   const yearGames = useMemo(() => getYearGames(games), [games])
 
   const summary = useMemo(() => getRecapSummary(yearGames), [yearGames])
   const topRated = useMemo(() => getTopRatedGames(yearGames), [yearGames])
-  const heroTopGames = topRated.slice(0, 6)
+  const heroTopGames = topRated.slice(0, 7)
   const mostPlayed = useMemo(() => getMostPlayedGames(yearGames, 10), [yearGames])
   const genreBreakdown = useMemo(() => getGenreBreakdown(yearGames), [yearGames])
   const releasedSameYear = useMemo(
@@ -1103,7 +1063,7 @@ export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboa
     hours: Number((game.playtimeMinutes / 60).toFixed(1)),
   }))
 
-  async function handleCsvUpload(event: ChangeEvent<HTMLInputElement>) {
+  async function handleGamesUpload(event: ChangeEvent<HTMLInputElement>) {
     const input = event.currentTarget
     const file = input.files?.[0]
     if (!file) return
@@ -1118,18 +1078,63 @@ export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboa
       setGames(parsed)
       setSource(file.name)
       setImportError('')
+      setMode('games')
     } catch (error) {
       setImportError(error instanceof RecapCsvError ? error.message : 'That CSV could not be read. Check the file and try again.')
+      setMode('games')
+    } finally {
+      input.value = ''
+    }
+  }
+
+  async function handleMoviesUpload(event: ChangeEvent<HTMLInputElement>) {
+    const input = event.currentTarget
+    const file = input.files?.[0]
+    if (!file) return
+
+    try {
+      const text = await file.text()
+      const parsed = parseRecapMoviesCsv(text)
+      const watchedMovies = getYearMovies(parsed)
+      if (watchedMovies.length === 0) {
+        throw new RecapCsvError(`No movies watched in ${RECAP_YEAR} were found in ${file.name}.`)
+      }
+      setMovies(parsed)
+      setMovieSource(file.name)
+      setMovieImportError('')
+      setMode('movies')
+    } catch (error) {
+      setMovieImportError(
+        error instanceof RecapCsvError ? error.message : 'That CSV could not be read. Check the file and try again.',
+      )
+      setMode('movies')
     } finally {
       input.value = ''
     }
   }
 
   function resetToDefault() {
+    if (mode === 'movies') {
+      setMovies(initialMovies)
+      setMovieSource(DEFAULT_MOVIES_SOURCE)
+      setMovieImportError(initialMoviesError)
+      return
+    }
     setGames(initialGames)
-    setSource(DEFAULT_SOURCE)
+    setSource(DEFAULT_GAMES_SOURCE)
     setImportError(initialError)
   }
+
+  const controls = (
+    <RecapImportControls
+      mode={mode}
+      onModeChange={setMode}
+      onGamesFile={handleGamesUpload}
+      onMoviesFile={handleMoviesUpload}
+      onReset={resetToDefault}
+      showReset={mode === 'movies' ? movieSource !== DEFAULT_MOVIES_SOURCE : source !== DEFAULT_GAMES_SOURCE}
+    />
+  )
 
   const mostPlayedLabel =
     mostPlayed.length > 0
@@ -1169,7 +1174,9 @@ export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboa
       </header>
 
       <div className="workspace recap-workspace">
-        {yearGames.length === 0 || heroTopGames.length === 0 ? (
+        {mode === 'movies' ? (
+          <MoviesRecap movies={movies} controls={controls} importError={movieImportError} />
+        ) : yearGames.length === 0 || heroTopGames.length === 0 ? (
           <section className="recap-empty">
             <p className="recap-kicker">Nothing to recap yet</p>
             <h1>No {RECAP_YEAR} games found.</h1>
@@ -1177,15 +1184,7 @@ export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboa
               Add rows with an <code>added_on</code> date in {RECAP_YEAR} to <code>data/games.csv</code>, or import a
               CSV with the same columns to build your recap.
             </p>
-            <div className="recap-hero-actions">
-              <ImportCsvButton onFileChange={handleCsvUpload} />
-              {source !== DEFAULT_SOURCE ? (
-                <button type="button" className="recap-reset-button" onClick={resetToDefault}>
-                  <RotateCcw aria-hidden="true" />
-                  Use default CSV
-                </button>
-              ) : null}
-            </div>
+            {controls}
             {importError ? (
               <p className="recap-import-error" role="alert">
                 <AlertCircle aria-hidden="true" />
@@ -1215,15 +1214,7 @@ export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboa
                   To fit it all in, that&apos;s {formatNumber(dailyPlaytimeHours)} hours a day — or{' '}
                   {formatNumber(straightThroughDays)} days straight without sleep.
                 </p>
-                <div className="recap-hero-actions">
-                  <ImportCsvButton onFileChange={handleCsvUpload} />
-                  {source !== DEFAULT_SOURCE ? (
-                    <button type="button" className="recap-reset-button" onClick={resetToDefault}>
-                      <RotateCcw aria-hidden="true" />
-                      Use default CSV
-                    </button>
-                  ) : null}
-                </div>
+                {controls}
                 {importError ? (
                   <p className="recap-import-error" role="alert">
                     <AlertCircle aria-hidden="true" />
@@ -1233,7 +1224,11 @@ export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboa
               </div>
 
               <aside className="recap-hero-hand" aria-label="Your highest-rated games">
-                <ol className="recap-hand-deck" onMouseLeave={() => setActiveHandCard(null)}>
+                <ol
+                  className="recap-hand-deck"
+                  data-count={heroTopGames.length}
+                  onMouseLeave={() => setActiveHandCard(null)}
+                >
                   {(HERO_HAND_SLOTS[heroTopGames.length] ?? heroTopGames.map((_, index) => index)).map(
                     (gameIndex, slotIndex) => {
                       const game = heroTopGames[gameIndex]
@@ -1267,7 +1262,7 @@ export function RecapDashboard({ initialGames, initialError = '' }: RecapDashboa
                             <div className="recap-hand-metrics">
                               <div className="recap-hand-metric">
                                 <span>Playtime</span>
-                                <strong>{formatHours(game.playtimeMinutes)} hrs</strong>
+                                <strong>{formatHours(game.playtimeMinutes)}h</strong>
                               </div>
                               <div className="recap-hand-metric is-score">
                                 <span>Score</span>
