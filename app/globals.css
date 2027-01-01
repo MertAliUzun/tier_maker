@@ -4842,18 +4842,27 @@ body {
 
 .recap-anime-link-form {
   display: flex;
-  width: 100%;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 12px;
+  width: min(100%, 360px);
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
 }
 
 .recap-anime-link-field {
   position: relative;
   display: flex;
+  width: 100%;
   min-width: 0;
-  flex: 0 1 340px;
   align-items: center;
+}
+
+.recap-anime-link-actions {
+  display: flex;
+  width: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
 }
 
 .recap-anime-link-field > svg {
@@ -4930,6 +4939,35 @@ body {
 .recap-anime-link-form button:disabled {
   opacity: 0.45;
   cursor: default;
+}
+
+.recap-anime-link-form .recap-capture-button {
+  gap: 7px;
+  margin-left: auto;
+  border-color: var(--recap-lime);
+  background: var(--recap-lime);
+  color: #101208;
+  box-shadow: 0 4px 12px rgba(215, 243, 95, 0.18);
+  transition: transform 140ms ease, box-shadow 140ms ease, filter 140ms ease;
+}
+
+.recap-anime-link-form .recap-capture-button svg {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 auto;
+}
+
+.recap-anime-link-form .recap-capture-button:hover:not(:disabled) {
+  border-color: var(--recap-lime);
+  background: var(--recap-lime);
+  filter: brightness(1.04);
+  transform: translateY(-1px);
+  box-shadow: 0 7px 16px rgba(215, 243, 95, 0.26);
+}
+
+.recap-anime-link-form .recap-capture-button:disabled {
+  opacity: 0.72;
+  cursor: wait;
 }
 
 .recap-scope-switch {

@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
-import { Clapperboard, Gamepad2, Link2, RotateCcw, Tv, Upload } from 'lucide-react'
+import { AlertCircle, Clapperboard, Download, Gamepad2, Link2, RotateCcw, Tv, Upload } from 'lucide-react'
 import { RECAP_YEAR, type RecapScope } from '../../lib/recap'
 
 export type RecapMode = 'games' | 'movies' | 'anime'
@@ -111,11 +111,17 @@ function AnimeLinkImportForm({
   loading,
   onChange,
   onSubmit,
+  onCapture,
+  capturing,
+  captureError,
 }: {
   value: string
   loading: boolean
   onChange: (value: string) => void
   onSubmit: () => void
+  onCapture: () => void
+  capturing: boolean
+  captureError: string
 }) {
   const inputId = useId()
 
@@ -149,9 +155,26 @@ function AnimeLinkImportForm({
           }}
         />
       </div>
-      <button type="submit" disabled={loading || !value.trim()}>
-        {loading ? 'Importing...' : 'Import anime'}
-      </button>
+      <div className="recap-anime-link-actions">
+        <button type="submit" disabled={loading || !value.trim()}>
+          {loading ? 'Importing...' : 'Import anime'}
+        </button>
+        <button
+          type="button"
+          className="recap-capture-button"
+          onClick={onCapture}
+          disabled={capturing}
+        >
+          <Download aria-hidden="true" size={15} />
+          {capturing ? 'Creating Image...' : 'Save as Image'}
+        </button>
+      </div>
+      {captureError ? (
+        <p className="recap-import-error" role="alert">
+          <AlertCircle aria-hidden="true" />
+          {captureError}
+        </p>
+      ) : null}
     </form>
   )
 }
@@ -167,6 +190,9 @@ export function RecapImportControls({
   animeLoading,
   onReset,
   showReset,
+  onCapture,
+  capturing,
+  captureError,
 }: {
   mode: RecapMode
   onModeChange: (mode: RecapMode) => void
@@ -178,6 +204,9 @@ export function RecapImportControls({
   animeLoading: boolean
   onReset: () => void
   showReset: boolean
+  onCapture: () => void
+  capturing: boolean
+  captureError: string
 }) {
   return (
     <div className="recap-import-area">
@@ -225,6 +254,9 @@ export function RecapImportControls({
         loading={animeLoading}
         onChange={onAnimeProfileChange}
         onSubmit={onAnimeImport}
+        onCapture={onCapture}
+        capturing={capturing}
+        captureError={captureError}
       />
     </div>
   )
