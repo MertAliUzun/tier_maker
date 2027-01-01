@@ -1319,7 +1319,8 @@ export function RecapDashboard({
           <span>tierly</span>
         </a>
         <nav className="topbar-switch" aria-label="Main navigation">
-          <a href="/">Tier maker</a>
+          <a href="/">Collection</a>
+          <a href="/tiers">Tiers</a>
           <a href="/list">Lists</a>
           <a className="topbar-active" href="/recap" aria-current="page">
             Recap

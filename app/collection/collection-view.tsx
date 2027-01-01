@@ -1,0 +1,488 @@
+'use client'
+
+import { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  ArrowDown,
+  ArrowUp,
+  Bookmark,
+  CircleCheck,
+  CircleSlash,
+  Download,
+  GalleryVerticalEnd,
+  Gamepad2,
+  LayoutGrid,
+  Layers3,
+  Plus,
+  Star,
+  Upload,
+} from 'lucide-react'
+import { csvToGames, gamesToCsv, mergeCollectionGames } from './csv'
+import { GameForm } from './game-form'
+import { RatingStars } from './rating-stars'
+import {
+  COLLECTION_STORAGE_KEY,
+  createEmptyGame,
+  createId,
+  isSafeImageUrl,
+  parseStoredGames,
+  type CollectionGame,
+  type PlayedStatus,
+} from './types'
+
+type FormTarget = { mode: 'add' } | { mode: 'edit'; gameId: string }
+type SortKey = 'title' | 'release_date' | 'user_rating' | 'playtime' | 'completion_date'
+type SortDirection = 'asc' | 'desc'
+type ViewMode = 'card' | 'poster'
+
+type SectionTab = {
+  value: PlayedStatus
+  label: string
+  icon: typeof CircleCheck
+  emptyTitle: string
+  emptyCopy: string
+}
+
+const SECTION_TABS: SectionTab[] = [
+  {
+    value: 'completed',
+    label: 'Collection',
+    icon: CircleCheck,
+    emptyTitle: 'No completed games yet',
+    emptyCopy: 'Finish a game and add it with the Completed status to start your shelf.',
+  },
+  {
+    value: 'dropped',
+    label: 'Dropped',
+    icon: CircleSlash,
+    emptyTitle: 'Nothing dropped yet',
+    emptyCopy: 'Games you decide to set aside will show up here once you mark them as dropped.',
+  },
+  {
+    value: 'wishlist',
+    label: 'Wishlist',
+    icon: Bookmark,
+    emptyTitle: 'Your wishlist is empty',
+    emptyCopy: 'Add the games you want to play someday and mark them as wishlist.',
+  },
+]
+
+const SORT_OPTIONS: { key: SortKey; label: string }[] = [
+  { key: 'title', label: 'Title' },
+  { key: 'release_date', label: 'Release date' },
+  { key: 'user_rating', label: 'User score' },
+  { key: 'playtime', label: 'Playtime' },
+  { key: 'completion_date', label: 'Completion date' },
+]
+
+const VIEW_OPTIONS: { key: ViewMode; label: string; icon: typeof LayoutGrid }[] = [
+  { key: 'card', label: 'Card', icon: LayoutGrid },
+  { key: 'poster', label: 'Poster', icon: GalleryVerticalEnd },
+]
+
+function formatNumber(value: number) {
+  return Math.round(value * 10) / 10
+}
+
+function sortValue(game: CollectionGame, key: SortKey) {
+  switch (key) {
+    case 'title':
+      return game.name
+    case 'release_date':
+      return game.release_date || null
+    case 'completion_date':
+      return game.completion_date || null
+    case 'user_rating':
+      return game.user_rating
+    case 'playtime':
+      return game.playtime
+  }
+}
+
+function sortGames(games: CollectionGame[], key: SortKey, direction: SortDirection) {
+  const factor = direction === 'asc' ? 1 : -1
+  return [...games].sort((a, b) => {
+    const aValue = sortValue(a, key)
+    const bValue = sortValue(b, key)
+    // Games without a value for the chosen field always sink to the bottom.
+    if (aValue === null && bValue === null) return a.name.localeCompare(b.name)
+    if (aValue === null) return 1
+    if (bValue === null) return -1
+    const comparison =
+      typeof aValue === 'number' && typeof bValue === 'number'
+        ? aValue - bValue
+        : String(aValue).localeCompare(String(bValue), undefined, {
+            sensitivity: 'base',
+            numeric: true,
+          })
+    if (comparison === 0) return a.name.localeCompare(b.name)
+    return comparison * factor
+  })
+}
+
+export function CollectionView() {
+  const [games, setGames] = useState<CollectionGame[]>(() => {
+    if (typeof window === 'undefined') return []
+    return parseStoredGames(window.localStorage.getItem(COLLECTION_STORAGE_KEY))
+  })
+  const [isMounted, setIsMounted] = useState(false)
+  const [formTarget, setFormTarget] = useState<FormTarget | null>(null)
+  const [activeStatus, setActiveStatus] = useState<PlayedStatus>('completed')
+  const [sortKey, setSortKey] = useState<SortKey>('title')
+  const [sortDirection, setSortDirection] = useState<SortDirection>('asc')
+  const [viewMode, setViewMode] = useState<ViewMode>('card')
+  const [transferStatus, setTransferStatus] = useState<{ text: string; isError: boolean } | null>(
+    null,
+  )
+  const csvInputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    setIsMounted(true)
+  }, [])
+
+  useEffect(() => {
+    if (!transferStatus) return
+    const timer = window.setTimeout(() => setTransferStatus(null), 5000)
+    return () => window.clearTimeout(timer)
+  }, [transferStatus])
+
+  useEffect(() => {
+    if (!isMounted) return
+    try {
+      window.localStorage.setItem(COLLECTION_STORAGE_KEY, JSON.stringify(games))
+    } catch {
+      // Storage can be unavailable in private mode; the collection still works for this session.
+    }
+  }, [games, isMounted])
+
+  function handleSave(game: CollectionGame) {
+    const isNewGame = !game.id
+    setGames((current) => {
+      if (current.some((entry) => entry.id === game.id)) {
+        return current.map((entry) => (entry.id === game.id ? game : entry))
+      }
+      return [{ ...game, id: createId(), added_at: Date.now() }, ...current]
+    })
+    if (isNewGame) setActiveStatus(game.played_status)
+    setFormTarget(null)
+  }
+
+  function handleDelete(id: string) {
+    setGames((current) => current.filter((entry) => entry.id !== id))
+    setFormTarget(null)
+  }
+
+  function handleExportCsv() {
+    if (games.length === 0) return
+    const blob = new Blob([gamesToCsv(games)], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'game-collection.csv'
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    URL.revokeObjectURL(url)
+    setTransferStatus({
+      text: `Exported ${games.length} ${games.length === 1 ? 'game' : 'games'} to game-collection.csv.`,
+      isError: false,
+    })
+  }
+
+  async function handleLoadCsv(file: File | undefined, input: HTMLInputElement) {
+    if (!file) return
+    try {
+      const imported = csvToGames(await file.text())
+      const result = mergeCollectionGames(games, imported)
+      setGames(result.games)
+      setTransferStatus({
+        text:
+          result.added === 0
+            ? `All ${imported.length} ${imported.length === 1 ? 'game' : 'games'} in that CSV ${
+                imported.length === 1 ? 'is' : 'are'
+              } already in your collection.`
+            : `Loaded ${result.added} ${result.added === 1 ? 'game' : 'games'}${
+                result.skipped > 0 ? ` (${result.skipped} already in your collection)` : ''
+              }.`,
+        isError: false,
+      })
+    } catch (error) {
+      setTransferStatus({
+        text:
+          error instanceof Error
+            ? error.message
+            : 'That CSV could not be read. Check the file and try again.',
+        isError: true,
+      })
+    } finally {
+      input.value = ''
+    }
+  }
+
+  function handleSortSelect(key: SortKey) {
+    if (key === sortKey) {
+      setSortDirection((current) => (current === 'asc' ? 'desc' : 'asc'))
+      return
+    }
+    setSortKey(key)
+    setSortDirection(key === 'title' ? 'asc' : 'desc')
+  }
+
+  const statusCounts = useMemo(() => {
+    const counts: Record<PlayedStatus, number> = { completed: 0, dropped: 0, wishlist: 0 }
+    for (const game of games) counts[game.played_status] += 1
+    return counts
+  }, [games])
+
+  const statusGames = useMemo(
+    () => games.filter((game) => game.played_status === activeStatus),
+    [games, activeStatus],
+  )
+
+  const sortedGames = useMemo(
+    () => sortGames(statusGames, sortKey, sortDirection),
+    [statusGames, sortKey, sortDirection],
+  )
+
+  if (!isMounted) return null
+
+  const activeTab = SECTION_TABS.find((tab) => tab.value === activeStatus) ?? SECTION_TABS[0]
+  const ActiveTabIcon = activeTab.icon
+
+  const editingGame =
+    formTarget?.mode === 'edit' ? games.find((game) => game.id === formTarget.gameId) ?? null : null
+  const formGame = formTarget ? (formTarget.mode === 'edit' ? editingGame : createEmptyGame()) : null
+  const isPosterView = viewMode === 'poster'
+
+  return (
+    <main className="app dark collection-app">
+      <header className="site-header">
+        <a className="brand" href="/" aria-label="tierly home">
+          <span className="brand-mark">
+            <Layers3 aria-hidden="true" />
+          </span>
+          <span>tierly</span>
+        </a>
+        <nav className="topbar-switch" aria-label="Main navigation">
+          <a className="topbar-active" href="/" aria-current="page">
+            Collection
+          </a>
+          <a href="/tiers">Tiers</a>
+          <a href="/list">Lists</a>
+          <a href="/recap">Recap</a>
+        </nav>
+      </header>
+
+      <div className="workspace collection-workspace">
+        <section className="collection-hero">
+          <h1 className="sr-only">Your game collection</h1>
+
+          <button
+            type="button"
+            className="collection-transfer-button"
+            onClick={handleExportCsv}
+            disabled={games.length === 0}
+            title={
+              games.length === 0
+                ? 'Add a game before exporting your collection'
+                : 'Download your collection as a CSV file'
+            }
+          >
+            <Download aria-hidden="true" size={15} />
+            Export collection
+          </button>
+
+          <div className="collection-tabs" role="group" aria-label="Collection sections">
+            {SECTION_TABS.map((tab) => {
+              const Icon = tab.icon
+              const isActive = activeStatus === tab.value
+              return (
+                <button
+                  key={tab.value}
+                  type="button"
+                  className="collection-tab"
+                  aria-pressed={isActive}
+                  onClick={() => setActiveStatus(tab.value)}
+                >
+                  <Icon aria-hidden="true" size={15} />
+                  {tab.label}
+                  <span className="collection-tab-count">{statusCounts[tab.value]}</span>
+                </button>
+              )
+            })}
+          </div>
+
+          <button
+            type="button"
+            className="collection-transfer-button is-load"
+            onClick={() => csvInputRef.current?.click()}
+            title="Load games from a CSV file"
+          >
+            <Upload aria-hidden="true" size={15} />
+            Load collection
+          </button>
+          <input
+            ref={csvInputRef}
+            type="file"
+            accept=".csv,text/csv"
+            className="sr-only"
+            tabIndex={-1}
+            aria-hidden="true"
+            onChange={(event) => {
+              void handleLoadCsv(event.target.files?.[0], event.target)
+            }}
+          />
+        </section>
+
+        {transferStatus && (
+          <p
+            className={`collection-transfer-status${transferStatus.isError ? ' is-error' : ''}`}
+            role={transferStatus.isError ? 'alert' : 'status'}
+          >
+            {transferStatus.text}
+          </p>
+        )}
+
+        {games.length === 0 ? (
+          <section className="collection-empty">
+            <span className="collection-empty-icon" aria-hidden="true">
+              <Gamepad2 size={26} />
+            </span>
+            <h2>Nothing on the shelf yet</h2>
+            <p>Add your first game to start the collection. Search IGDB or type the details in yourself.</p>
+          </section>
+        ) : statusGames.length === 0 ? (
+          <section className="collection-empty">
+            <span className="collection-empty-icon" aria-hidden="true">
+              <ActiveTabIcon size={26} />
+            </span>
+            <h2>{activeTab.emptyTitle}</h2>
+            <p>{activeTab.emptyCopy}</p>
+          </section>
+        ) : (
+          <>
+            <div className="collection-toolbar">
+              <div className="collection-sort" role="group" aria-label="Sort collection">
+                <span className="collection-sort-label" aria-hidden="true">
+                  Sort
+                </span>
+                {SORT_OPTIONS.map((option) => {
+                  const isActive = option.key === sortKey
+                  const directionLabel = sortDirection === 'asc' ? 'ascending' : 'descending'
+                  return (
+                    <button
+                      key={option.key}
+                      type="button"
+                      className={`collection-sort-button${isActive ? ' is-active' : ''}`}
+                      aria-pressed={isActive}
+                      title={
+                        isActive
+                          ? `Sorted by ${option.label}, ${directionLabel}. Select again to reverse.`
+                          : `Sort by ${option.label}`
+                      }
+                      onClick={() => handleSortSelect(option.key)}
+                    >
+                      {option.label}
+                      {isActive &&
+                        (sortDirection === 'asc' ? (
+                          <ArrowUp aria-hidden="true" size={12} />
+                        ) : (
+                          <ArrowDown aria-hidden="true" size={12} />
+                        ))}
+                    </button>
+                  )
+                })}
+              </div>
+
+              <div className="collection-view-toggle" role="group" aria-label="Collection view">
+                {VIEW_OPTIONS.map((option) => {
+                  const Icon = option.icon
+                  return (
+                    <button
+                      key={option.key}
+                      type="button"
+                      aria-pressed={viewMode === option.key}
+                      onClick={() => setViewMode(option.key)}
+                    >
+                      <Icon aria-hidden="true" size={15} />
+                      {option.label} view
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            <ul
+              className={`collection-grid${isPosterView ? ' is-poster' : ''}`}
+              aria-label={`${activeTab.label} games`}
+            >
+              {sortedGames.map((game) => (
+                <li key={game.id}>
+                  <button
+                    type="button"
+                    className={`collection-card${isPosterView ? ' collection-card-poster' : ''}`}
+                    aria-label={`Edit ${game.name}${
+                      game.user_rating !== null
+                        ? `, rated ${formatNumber(game.user_rating)} out of 10`
+                        : ''
+                    }`}
+                    onClick={() => setFormTarget({ mode: 'edit', gameId: game.id })}
+                  >
+                    <span className="collection-card-media">
+                      {isSafeImageUrl(game.image_url_medium) ? (
+                        <img
+                          src={game.image_url_medium}
+                          alt=""
+                          loading="lazy"
+                          onError={(event) => {
+                            event.currentTarget.style.display = 'none'
+                          }}
+                        />
+                      ) : (
+                        <span className="collection-card-placeholder" aria-hidden="true">
+                          <Gamepad2 size={26} />
+                        </span>
+                      )}
+                      {isPosterView && game.user_rating !== null && (
+                        <span className="collection-card-rating">
+                          <Star aria-hidden="true" size={11} />
+                          {formatNumber(game.user_rating)}
+                        </span>
+                      )}
+                    </span>
+                    {!isPosterView && (
+                      <span className="collection-card-body">
+                        <span className="collection-card-title">{game.name}</span>
+                        {game.user_rating !== null && <RatingStars value={game.user_rating} />}
+                      </span>
+                    )}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
+
+      <button
+        className="collection-fab"
+        type="button"
+        aria-label="Add new game"
+        title="Add new game"
+        onClick={() => setFormTarget({ mode: 'add' })}
+      >
+        <Plus aria-hidden="true" size={24} />
+      </button>
+
+      {formTarget && formGame && (
+        <GameForm
+          key={formTarget.mode === 'edit' ? formTarget.gameId : 'new'}
+          game={formGame}
+          isNew={formTarget.mode === 'add'}
+          onSave={handleSave}
+          onDelete={formTarget.mode === 'edit' ? handleDelete : undefined}
+          onClose={() => setFormTarget(null)}
+        />
+      )}
+    </main>
+  )
+}

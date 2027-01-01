@@ -7,8 +7,8 @@ const dmSans = DM_Sans({ subsets: ['latin'], variable: '--font-dm-sans' })
 const dmSerif = DM_Serif_Display({ subsets: ['latin'], weight: '400', variable: '--font-dm-serif' })
 
 export const metadata: Metadata = {
-  title: 'tierly — Make your definitive list',
-  description: 'Build your game awards list and rank the games you care about.',
+  title: 'tierly — Your game collection',
+  description: 'Collect the games you play, log ratings and notes, and rank them in tier lists.',
   generator: 'v0.app',
   icons: {
     icon: [
