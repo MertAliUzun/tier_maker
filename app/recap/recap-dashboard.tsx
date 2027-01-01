@@ -10,6 +10,7 @@ import {
   ChevronRight,
   Layers3,
 } from 'lucide-react'
+import { toPng } from 'html-to-image'
 import {
   Bar,
   BarChart,
@@ -984,7 +985,10 @@ export function RecapDashboard({
   const [animeImporting, setAnimeImporting] = useState(false)
   const [animeProfile, setAnimeProfile] = useState('')
   const [activeHandCard, setActiveHandCard] = useState<number | null>(null)
+  const [isCapturing, setIsCapturing] = useState(false)
+  const [captureError, setCaptureError] = useState('')
   const animeImportRun = useRef(0)
+  const recapCaptureRef = useRef<HTMLDivElement>(null)
 
   const yearGames = useMemo(() => getScopedGames(games, scope), [games, scope])
 
@@ -1178,6 +1182,69 @@ export function RecapDashboard({
     }
   }
 
+  async function captureRecapImage() {
+    const element = recapCaptureRef.current
+    if (!element || isCapturing) return
+
+    setIsCapturing(true)
+    setCaptureError('')
+    await new Promise((resolve) => window.setTimeout(resolve, 100))
+
+    const restoreForeignObjectStyles: Array<() => void> = []
+
+    try {
+      // html-to-image deep-clones <svg> subtrees without inlining their styles, so
+      // HTML rendered inside chart <foreignObject> ticks would lose its CSS.
+      element.querySelectorAll('foreignObject').forEach((foreignObject) => {
+        foreignObject.querySelectorAll<HTMLElement>('*').forEach((node) => {
+          const previousStyle = node.getAttribute('style')
+          const computed = window.getComputedStyle(node)
+          for (const property of Array.from(computed)) {
+            const value = computed.getPropertyValue(property)
+            if (value) node.style.setProperty(property, value)
+          }
+          restoreForeignObjectStyles.push(() => {
+            if (previousStyle === null) node.removeAttribute('style')
+            else node.setAttribute('style', previousStyle)
+          })
+        })
+      })
+
+      const captureWidth = element.scrollWidth
+      const captureHeight = element.scrollHeight
+      const dataUrl = await toPng(element, {
+        pixelRatio: 2,
+        width: captureWidth,
+        height: captureHeight,
+        backgroundColor: '#0f1115',
+        filter: (node) =>
+          !(
+            node instanceof HTMLElement &&
+            (node.classList.contains('recap-import-area') ||
+              node.classList.contains('recap-import-error') ||
+              node.classList.contains('recap-import-status'))
+          ),
+        style: {
+          maxHeight: 'none',
+          height: `${captureHeight}px`,
+          overflow: 'visible',
+        },
+      })
+      const modeSlug = mode === 'anime' ? 'anime' : mode === 'movies' ? 'movies' : 'games'
+      const scopeSlug = scope === 'all' ? 'all-time' : String(RECAP_YEAR)
+      const link = document.createElement('a')
+      link.download = `tierly-${modeSlug}-recap-${scopeSlug}.png`
+      link.href = dataUrl
+      link.click()
+    } catch (error) {
+      console.error('Recap image export failed:', error)
+      setCaptureError('Could not create the image. Please try again.')
+    } finally {
+      restoreForeignObjectStyles.forEach((restore) => restore())
+      setIsCapturing(false)
+    }
+  }
+
   function resetToDefault() {
     if (mode === 'anime') {
       animeImportRun.current += 1
@@ -1209,6 +1276,9 @@ export function RecapDashboard({
       onAnimeProfileChange={setAnimeProfile}
       onAnimeImport={handleAnimeLinkImport}
       animeLoading={animeImporting}
+      onCapture={captureRecapImage}
+      capturing={isCapturing}
+      captureError={captureError}
       onReset={resetToDefault}
       showReset={
         mode === 'movies'
@@ -1257,7 +1327,7 @@ export function RecapDashboard({
         </nav>
       </header>
 
-      <div className="workspace recap-workspace">
+      <div className="workspace recap-workspace" ref={recapCaptureRef}>
         {mode === 'movies' ? (
           <MoviesRecap
             movies={movies}
