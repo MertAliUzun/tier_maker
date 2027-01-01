@@ -5,6 +5,7 @@ import type { FormEvent, KeyboardEvent } from 'react'
 import useSWR from 'swr'
 import { Bookmark, Check, CircleCheck, CircleSlash, Gamepad2, Plus, Search, Trash2, X } from 'lucide-react'
 import { DateField } from './date-field'
+import { PlaytimeField } from './playtime-field'
 import { StarRating } from './star-rating'
 import { TagInput } from './tag-input'
 import {
@@ -50,7 +51,7 @@ type GameFormState = {
   played_status: PlayedStatus
   completion_date: string
   difficulty: string
-  playtime: string
+  playtime: number | null
   notes: string
 }
 
@@ -78,16 +79,14 @@ function toFormState(game: CollectionGame): GameFormState {
     played_status: game.played_status,
     completion_date: game.completion_date,
     difficulty: game.difficulty,
-    playtime: game.playtime === null ? '' : String(game.playtime),
+    playtime: game.playtime,
     notes: game.notes,
   }
 }
 
-function parseOptionalNumber(raw: string, min: number, max: number) {
-  if (raw.trim() === '') return null
-  const value = Number(raw)
-  if (!Number.isFinite(value)) return null
-  return Math.min(max, Math.max(min, value))
+function normalizePlaytime(value: number | null) {
+  if (value === null || !Number.isFinite(value)) return null
+  return Math.min(9999 + 59 / 60, Math.max(0, Math.round(value * 60) / 60))
 }
 
 function cleanTags(values: string[]) {
@@ -216,7 +215,7 @@ export function GameForm({ game, isNew, onSave, onDelete, onClose }: GameFormPro
       played_status: form.played_status,
       completion_date: form.completion_date.trim(),
       difficulty: form.difficulty,
-      playtime: parseOptionalNumber(form.playtime, 0, 10000),
+      playtime: normalizePlaytime(form.playtime),
       notes: form.notes.trim(),
     })
   }
@@ -510,24 +509,12 @@ export function GameForm({ game, isNew, onSave, onDelete, onClose }: GameFormPro
                   ))}
                 </select>
               </div>
-              <div className="collection-field">
-                <label htmlFor="game-playtime">Playtime</label>
-                <div className="collection-number">
-                  <input
-                    id="game-playtime"
-                    className="collection-input"
-                    type="number"
-                    inputMode="decimal"
-                    min={0}
-                    max={10000}
-                    step={0.5}
-                    value={form.playtime}
-                    placeholder="0"
-                    onChange={(event) => update('playtime', event.target.value)}
-                  />
-                  <span aria-hidden="true">hours</span>
-                </div>
-              </div>
+              <PlaytimeField
+                id="game-playtime"
+                label="Playtime"
+                value={form.playtime}
+                onChange={(value) => update('playtime', value)}
+              />
             </div>
 
             <div className="collection-field collection-rating-field">

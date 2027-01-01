@@ -67,16 +67,13 @@ export function StarRating({ value, onChange }: StarRatingProps) {
         })}
       </div>
 
-      <div className="collection-rating-meta">
-        <span className={`collection-rating-score${preview === null ? ' is-empty' : ''}`}>
-          {preview === null ? 'Not rated' : `${formatScore(preview)} / 10`}
-        </span>
-        {value !== null && (
+      {value !== null && (
+        <div className="collection-rating-meta">
           <button type="button" className="collection-rating-clear" onClick={() => onChange(null)}>
             Clear
           </button>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   )
 }
