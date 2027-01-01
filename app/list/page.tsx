@@ -355,7 +355,8 @@ export default function AwardsListPage() {
           <span>tierly</span>
         </a>
         <nav className="topbar-switch" aria-label="Main navigation">
-          <a href="/">Tier maker</a>
+          <a href="/">Collection</a>
+          <a href="/tiers">Tiers</a>
           <a className="topbar-active" href="/list" aria-current="page">Lists</a>
           <a href="/recap">Recap</a>
         </nav>

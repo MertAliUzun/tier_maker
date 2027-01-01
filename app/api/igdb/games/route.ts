@@ -1,10 +1,24 @@
 import { NextRequest, NextResponse } from "next/server";
 
+type IgdbNamed = { name?: string | null } | null;
+
 type IgdbGame = {
   id: number;
   name: string;
   total_rating_count: number | null;
   cover?: { image_id?: string } | null;
+  summary?: string | null;
+  first_release_date?: number | null;
+  platforms?: IgdbNamed[] | null;
+  genres?: IgdbNamed[] | null;
+  franchises?: IgdbNamed[] | null;
+  involved_companies?:
+    | {
+        company?: { name?: string | null } | null;
+        developer?: boolean | null;
+        publisher?: boolean | null;
+      }[]
+    | null;
 };
 
 type TwitchTokenResponse = {
@@ -58,6 +72,57 @@ async function getIgdbAccessToken(clientId: string, clientSecret: string) {
   }
 }
 
+function collectNames(entries: IgdbNamed[] | null | undefined) {
+  const names = (entries ?? [])
+    .map((entry) => entry?.name?.trim())
+    .filter((name): name is string => Boolean(name));
+  return Array.from(new Set(names));
+}
+
+function formatReleaseDate(timestamp: number | null | undefined) {
+  if (!timestamp) return "";
+  const date = new Date(timestamp * 1000);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toISOString().slice(0, 10);
+}
+
+function toDetailedItem(game: IgdbGame) {
+  const imageUrl = game.cover?.image_id
+    ? `https://images.igdb.com/igdb/image/upload/t_cover_big/${game.cover.image_id}.jpg`
+    : "";
+  const companies = game.involved_companies ?? [];
+
+  return {
+    id: `igdb-${game.id}`,
+    igdb_id: game.id,
+    label: game.name,
+    name: game.name,
+    image: imageUrl || undefined,
+    image_url_medium: imageUrl,
+    release_date: formatReleaseDate(game.first_release_date),
+    description: (game.summary ?? "").trim().slice(0, 4000),
+    platforms: collectNames(game.platforms),
+    genres: collectNames(game.genres),
+    franchises: collectNames(game.franchises),
+    developers: Array.from(
+      new Set(
+        companies
+          .filter((entry) => entry.developer)
+          .map((entry) => entry.company?.name?.trim())
+          .filter((name): name is string => Boolean(name)),
+      ),
+    ),
+    publishers: Array.from(
+      new Set(
+        companies
+          .filter((entry) => entry.publisher)
+          .map((entry) => entry.company?.name?.trim())
+          .filter((name): name is string => Boolean(name)),
+      ),
+    ),
+  };
+}
+
 export async function POST(request: NextRequest) {
   const body = (await request.json().catch(() => null)) as unknown;
   if (!body || typeof body !== "object" || !("gameName" in body) || typeof body.gameName !== "string") {
@@ -69,6 +134,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ message: "Enter a game title between 2 and 100 characters." }, { status: 400 });
   }
 
+  const mode = "mode" in body && body.mode === "collection" ? "collection" : "search";
+
   const clientId = process.env.IGDB_CLIENT_ID;
   const clientSecret = process.env.IGDB_API_KEY;
   if (!clientId || !clientSecret) {
@@ -78,7 +145,11 @@ export async function POST(request: NextRequest) {
   try {
     const accessToken = await getIgdbAccessToken(clientId, clientSecret);
     const escapedGameName = gameName.replace(/\\/g, "\\\\").replace(/"/g, "\\\"");
-    const igdbQuery = `fields name,cover.image_id,total_rating_count; where total_rating_count != null & name ~ *"${escapedGameName}"*; limit 50;`;
+    const fields =
+      mode === "collection"
+        ? "name,summary,first_release_date,cover.image_id,platforms.name,genres.name,franchises.name,involved_companies.company.name,involved_companies.developer,involved_companies.publisher,total_rating_count"
+        : "name,cover.image_id,total_rating_count";
+    const igdbQuery = `fields ${fields}; where total_rating_count != null & name ~ *"${escapedGameName}"*; limit 50;`;
     const igdbResponse = await fetch("https://api.igdb.com/v4/games", {
       method: "POST",
       headers: {
@@ -98,11 +169,15 @@ export async function POST(request: NextRequest) {
     const games = (await igdbResponse.json()) as IgdbGame[];
     const sortByRatingCount = (first: IgdbGame, second: IgdbGame) =>
       (second.total_rating_count ?? 0) - (first.total_rating_count ?? 0);
-    const items = games
+    const rankedGames = games
       .filter((game) => game.total_rating_count != null)
-      .sort(sortByRatingCount)
-      .slice(0, 50)
-      .map((game) => ({
+      .sort(sortByRatingCount);
+
+    if (mode === "collection") {
+      return NextResponse.json({ items: rankedGames.slice(0, 30).map(toDetailedItem) });
+    }
+
+    const items = rankedGames.slice(0, 50).map((game) => ({
       id: `igdb-${game.id}`,
       label: game.name,
       ...(game.cover?.image_id
