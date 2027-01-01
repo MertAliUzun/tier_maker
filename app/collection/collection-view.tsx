@@ -1,19 +1,22 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowDown,
   ArrowUp,
   Bookmark,
   CircleCheck,
   CircleSlash,
+  Download,
   GalleryVerticalEnd,
   Gamepad2,
   LayoutGrid,
   Layers3,
   Plus,
   Star,
+  Upload,
 } from 'lucide-react'
+import { csvToGames, gamesToCsv, mergeCollectionGames } from './csv'
 import { GameForm } from './game-form'
 import { RatingStars } from './rating-stars'
 import {
@@ -127,10 +130,20 @@ export function CollectionView() {
   const [sortKey, setSortKey] = useState<SortKey>('title')
   const [sortDirection, setSortDirection] = useState<SortDirection>('asc')
   const [viewMode, setViewMode] = useState<ViewMode>('card')
+  const [transferStatus, setTransferStatus] = useState<{ text: string; isError: boolean } | null>(
+    null,
+  )
+  const csvInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     setIsMounted(true)
   }, [])
+
+  useEffect(() => {
+    if (!transferStatus) return
+    const timer = window.setTimeout(() => setTransferStatus(null), 5000)
+    return () => window.clearTimeout(timer)
+  }, [transferStatus])
 
   useEffect(() => {
     if (!isMounted) return
@@ -156,6 +169,53 @@ export function CollectionView() {
   function handleDelete(id: string) {
     setGames((current) => current.filter((entry) => entry.id !== id))
     setFormTarget(null)
+  }
+
+  function handleExportCsv() {
+    if (games.length === 0) return
+    const blob = new Blob([gamesToCsv(games)], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'game-collection.csv'
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    URL.revokeObjectURL(url)
+    setTransferStatus({
+      text: `Exported ${games.length} ${games.length === 1 ? 'game' : 'games'} to game-collection.csv.`,
+      isError: false,
+    })
+  }
+
+  async function handleLoadCsv(file: File | undefined, input: HTMLInputElement) {
+    if (!file) return
+    try {
+      const imported = csvToGames(await file.text())
+      const result = mergeCollectionGames(games, imported)
+      setGames(result.games)
+      setTransferStatus({
+        text:
+          result.added === 0
+            ? `All ${imported.length} ${imported.length === 1 ? 'game' : 'games'} in that CSV ${
+                imported.length === 1 ? 'is' : 'are'
+              } already in your collection.`
+            : `Loaded ${result.added} ${result.added === 1 ? 'game' : 'games'}${
+                result.skipped > 0 ? ` (${result.skipped} already in your collection)` : ''
+              }.`,
+        isError: false,
+      })
+    } catch (error) {
+      setTransferStatus({
+        text:
+          error instanceof Error
+            ? error.message
+            : 'That CSV could not be read. Check the file and try again.',
+        isError: true,
+      })
+    } finally {
+      input.value = ''
+    }
   }
 
   function handleSortSelect(key: SortKey) {
@@ -187,11 +247,6 @@ export function CollectionView() {
 
   const activeTab = SECTION_TABS.find((tab) => tab.value === activeStatus) ?? SECTION_TABS[0]
   const ActiveTabIcon = activeTab.icon
-  const ratedGames = statusGames.filter((game) => game.user_rating !== null)
-  const averageRating = ratedGames.length
-    ? ratedGames.reduce((total, game) => total + (game.user_rating ?? 0), 0) / ratedGames.length
-    : null
-  const totalPlaytime = statusGames.reduce((total, game) => total + (game.playtime ?? 0), 0)
 
   const editingGame =
     formTarget?.mode === 'edit' ? games.find((game) => game.id === formTarget.gameId) ?? null : null
@@ -219,21 +274,22 @@ export function CollectionView() {
 
       <div className="workspace collection-workspace">
         <section className="collection-hero">
-          <div>
-            <p className="collection-kicker">YOUR SHELF</p>
-            <h1>Your game collection.</h1>
-            {statusGames.length > 0 && (
-              <p className="collection-stats" role="status">
-                <span>{statusGames.length} {statusGames.length === 1 ? 'game' : 'games'}</span>
-                {averageRating !== null && (
-                  <span>avg {averageRating.toFixed(1)} / 10</span>
-                )}
-                {totalPlaytime > 0 && (
-                  <span>{totalPlaytime.toLocaleString('en-US')}h played</span>
-                )}
-              </p>
-            )}
-          </div>
+          <h1 className="sr-only">Your game collection</h1>
+
+          <button
+            type="button"
+            className="collection-transfer-button"
+            onClick={handleExportCsv}
+            disabled={games.length === 0}
+            title={
+              games.length === 0
+                ? 'Add a game before exporting your collection'
+                : 'Download your collection as a CSV file'
+            }
+          >
+            <Download aria-hidden="true" size={15} />
+            Export collection
+          </button>
 
           <div className="collection-tabs" role="group" aria-label="Collection sections">
             {SECTION_TABS.map((tab) => {
@@ -254,7 +310,37 @@ export function CollectionView() {
               )
             })}
           </div>
+
+          <button
+            type="button"
+            className="collection-transfer-button is-load"
+            onClick={() => csvInputRef.current?.click()}
+            title="Load games from a CSV file"
+          >
+            <Upload aria-hidden="true" size={15} />
+            Load collection
+          </button>
+          <input
+            ref={csvInputRef}
+            type="file"
+            accept=".csv,text/csv"
+            className="sr-only"
+            tabIndex={-1}
+            aria-hidden="true"
+            onChange={(event) => {
+              void handleLoadCsv(event.target.files?.[0], event.target)
+            }}
+          />
         </section>
+
+        {transferStatus && (
+          <p
+            className={`collection-transfer-status${transferStatus.isError ? ' is-error' : ''}`}
+            role={transferStatus.isError ? 'alert' : 'status'}
+          >
+            {transferStatus.text}
+          </p>
+        )}
 
         {games.length === 0 ? (
           <section className="collection-empty">

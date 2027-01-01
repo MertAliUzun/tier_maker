@@ -135,7 +135,7 @@ function asOptionalNumber(value: unknown, min: number, max: number) {
   return Math.min(max, Math.max(min, value))
 }
 
-function parseStoredGame(value: unknown): CollectionGame | null {
+export function parseCollectionGame(value: unknown): CollectionGame | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null
   const raw = value as Record<string, unknown>
   const name = asString(raw.name).trim()
@@ -173,7 +173,7 @@ export function parseStoredGames(raw: string | null): CollectionGame[] {
     const seen = new Set<string>()
     const games: CollectionGame[] = []
     for (const entry of parsed) {
-      const game = parseStoredGame(entry)
+      const game = parseCollectionGame(entry)
       if (!game || seen.has(game.id)) continue
       seen.add(game.id)
       games.push(game)
