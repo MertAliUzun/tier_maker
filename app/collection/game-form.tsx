@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, KeyboardEvent } from 'react'
 import useSWR from 'swr'
 import { Check, Gamepad2, Plus, Search, Trash2, X } from 'lucide-react'
+import { DateField } from './date-field'
+import { StarRating } from './star-rating'
 import { TagInput } from './tag-input'
 import {
   DIFFICULTY_OPTIONS,
@@ -36,8 +38,8 @@ type GameFormState = {
   franchises: string[]
   developers: string[]
   publishers: string[]
-  user_rating: string
-  completion_time: string
+  user_rating: number | null
+  completion_date: string
   difficulty: string
   playtime: string
   notes: string
@@ -63,8 +65,8 @@ function toFormState(game: CollectionGame): GameFormState {
     franchises: game.franchises,
     developers: game.developers,
     publishers: game.publishers,
-    user_rating: game.user_rating === null ? '' : String(game.user_rating),
-    completion_time: game.completion_time === null ? '' : String(game.completion_time),
+    user_rating: game.user_rating,
+    completion_date: game.completion_date,
     difficulty: game.difficulty,
     playtime: game.playtime === null ? '' : String(game.playtime),
     notes: game.notes,
@@ -195,8 +197,11 @@ export function GameForm({ game, isNew, onSave, onDelete, onClose }: GameFormPro
       developers: cleanTags(form.developers),
       publishers: cleanTags(form.publishers),
       image_url_medium: form.image_url_medium.trim(),
-      user_rating: parseOptionalNumber(form.user_rating, 0, 10),
-      completion_time: parseOptionalNumber(form.completion_time, 0, 10000),
+      user_rating:
+        form.user_rating === null
+          ? null
+          : Math.min(10, Math.max(0, Math.round(form.user_rating * 2) / 2)),
+      completion_date: form.completion_date.trim(),
       difficulty: form.difficulty,
       playtime: parseOptionalNumber(form.playtime, 0, 10000),
       notes: form.notes.trim(),
@@ -328,18 +333,20 @@ export function GameForm({ game, isNew, onSave, onDelete, onClose }: GameFormPro
             )}
           </div>
 
-          <div className="collection-form-grid">
+          <div className="collection-form-grid collection-panel collection-details">
+            <p className="collection-panel-title">Game details</p>
             <div className="collection-cover">
               <div className="collection-cover-frame">
                 {showCover ? (
                   <img src={form.image_url_medium.trim()} alt={form.name ? `Cover art for ${form.name}` : 'Selected game cover'} />
                 ) : (
                   <span className="collection-cover-empty" aria-hidden="true">
-                    <Gamepad2 size={30} />
+                    <Gamepad2 size={28} />
+                    <span>No cover yet</span>
                   </span>
                 )}
               </div>
-              <p className="collection-cover-hint">Cover art comes from IGDB. Paste an image URL to use your own.</p>
+              <p className="collection-cover-hint">Cover art is pulled from IGDB when you pick a game.</p>
             </div>
 
             <div className="collection-fields">
@@ -367,38 +374,20 @@ export function GameForm({ game, isNew, onSave, onDelete, onClose }: GameFormPro
               </div>
 
               <div className="collection-field-row">
-                <div className="collection-field">
-                  <label htmlFor="game-release">Release date</label>
-                  <input
-                    id="game-release"
-                    className="collection-input"
-                    value={form.release_date}
-                    maxLength={20}
-                    placeholder="YYYY-MM-DD"
-                    onChange={(event) => update('release_date', event.target.value)}
-                  />
-                </div>
-                <div className="collection-field">
-                  <label htmlFor="game-image">Image URL</label>
-                  <input
-                    id="game-image"
-                    className="collection-input"
-                    value={form.image_url_medium}
-                    maxLength={500}
-                    inputMode="url"
-                    placeholder="https://…"
-                    onChange={(event) => update('image_url_medium', event.target.value)}
-                  />
-                </div>
+                <DateField
+                  id="game-release"
+                  label="Release date"
+                  value={form.release_date}
+                  onChange={(value) => update('release_date', value)}
+                />
+                <TagInput
+                  id="game-platforms"
+                  label="Platforms"
+                  values={form.platforms}
+                  placeholder="PC, PlayStation 5… press Enter"
+                  onChange={(values) => update('platforms', values)}
+                />
               </div>
-
-              <TagInput
-                id="game-platforms"
-                label="Platforms"
-                values={form.platforms}
-                placeholder="PC, PlayStation 5… press Enter"
-                onChange={(values) => update('platforms', values)}
-              />
 
               <div className="collection-field">
                 <label htmlFor="game-description">Description</label>
@@ -449,45 +438,25 @@ export function GameForm({ game, isNew, onSave, onDelete, onClose }: GameFormPro
             </div>
           </div>
 
-          <fieldset className="collection-personal">
-            <legend>Your log</legend>
+          <fieldset className="collection-panel collection-personal">
+            <legend className="sr-only">Your log</legend>
+            <p className="collection-panel-title" aria-hidden="true">
+              Your log
+            </p>
             <div className="collection-personal-grid">
-              <div className="collection-field">
-                <label htmlFor="game-rating">Your rating</label>
-                <div className="collection-number">
-                  <input
-                    id="game-rating"
-                    className="collection-input"
-                    type="number"
-                    inputMode="decimal"
-                    min={0}
-                    max={10}
-                    step={0.1}
-                    value={form.user_rating}
-                    placeholder="0"
-                    onChange={(event) => update('user_rating', event.target.value)}
-                  />
-                  <span aria-hidden="true">/ 10</span>
-                </div>
+              <div className="collection-field collection-rating-field">
+                <span className="collection-field-label">Your rating</span>
+                <StarRating
+                  value={form.user_rating}
+                  onChange={(value) => update('user_rating', value)}
+                />
               </div>
-              <div className="collection-field">
-                <label htmlFor="game-completion">Completion time</label>
-                <div className="collection-number">
-                  <input
-                    id="game-completion"
-                    className="collection-input"
-                    type="number"
-                    inputMode="decimal"
-                    min={0}
-                    max={10000}
-                    step={0.5}
-                    value={form.completion_time}
-                    placeholder="0"
-                    onChange={(event) => update('completion_time', event.target.value)}
-                  />
-                  <span aria-hidden="true">hours</span>
-                </div>
-              </div>
+              <DateField
+                id="game-completion"
+                label="Completion date"
+                value={form.completion_date}
+                onChange={(value) => update('completion_date', value)}
+              />
               <div className="collection-field">
                 <label htmlFor="game-difficulty">Difficulty</label>
                 <select

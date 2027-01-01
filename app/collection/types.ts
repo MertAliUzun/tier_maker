@@ -15,7 +15,7 @@ export type CollectionGame = {
   publishers: string[]
   image_url_medium: string
   user_rating: number | null
-  completion_time: number | null
+  completion_date: string
   difficulty: string
   playtime: number | null
   notes: string
@@ -36,7 +36,7 @@ export function createEmptyGame(): CollectionGame {
     publishers: [],
     image_url_medium: '',
     user_rating: null,
-    completion_time: null,
+    completion_date: '',
     difficulty: '',
     playtime: null,
     notes: '',
@@ -53,6 +53,42 @@ export function createId() {
 
 export function isSafeImageUrl(value: string) {
   return /^https?:\/\/\S+$/i.test(value.trim())
+}
+
+const ISO_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/
+
+const DISPLAY_DATE_FORMATTER = new Intl.DateTimeFormat('en-GB', {
+  day: '2-digit',
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC',
+})
+
+function parseIsoDate(value: string) {
+  const match = ISO_DATE_PATTERN.exec(value.trim())
+  if (!match) return null
+  const year = Number(match[1])
+  const month = Number(match[2])
+  const day = Number(match[3])
+  const date = new Date(Date.UTC(year, month - 1, day))
+  if (
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day
+  ) {
+    return null
+  }
+  return date
+}
+
+export function asIsoDate(value: unknown) {
+  const text = asString(value).trim()
+  return parseIsoDate(text) ? text : ''
+}
+
+export function formatDisplayDate(value: string) {
+  const date = parseIsoDate(value)
+  return date ? DISPLAY_DATE_FORMATTER.format(date) : ''
 }
 
 function asString(value: unknown) {
@@ -101,7 +137,7 @@ function parseStoredGame(value: unknown): CollectionGame | null {
     publishers: asStringArray(raw.publishers),
     image_url_medium: asString(raw.image_url_medium).slice(0, 500),
     user_rating: asOptionalNumber(raw.user_rating, 0, 10),
-    completion_time: asOptionalNumber(raw.completion_time, 0, 10000),
+    completion_date: asIsoDate(raw.completion_date),
     difficulty: asString(raw.difficulty).slice(0, 40),
     playtime: asOptionalNumber(raw.playtime, 0, 10000),
     notes: asString(raw.notes).slice(0, 2000),
