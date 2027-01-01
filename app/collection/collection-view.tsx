@@ -4,6 +4,9 @@ import { useEffect, useMemo, useState } from 'react'
 import {
   ArrowDown,
   ArrowUp,
+  Bookmark,
+  CircleCheck,
+  CircleSlash,
   GalleryVerticalEnd,
   Gamepad2,
   LayoutGrid,
@@ -20,12 +23,45 @@ import {
   isSafeImageUrl,
   parseStoredGames,
   type CollectionGame,
+  type PlayedStatus,
 } from './types'
 
 type FormTarget = { mode: 'add' } | { mode: 'edit'; gameId: string }
 type SortKey = 'title' | 'release_date' | 'user_rating' | 'playtime' | 'completion_date'
 type SortDirection = 'asc' | 'desc'
 type ViewMode = 'card' | 'poster'
+
+type SectionTab = {
+  value: PlayedStatus
+  label: string
+  icon: typeof CircleCheck
+  emptyTitle: string
+  emptyCopy: string
+}
+
+const SECTION_TABS: SectionTab[] = [
+  {
+    value: 'completed',
+    label: 'Collection',
+    icon: CircleCheck,
+    emptyTitle: 'No completed games yet',
+    emptyCopy: 'Finish a game and add it with the Completed status to start your shelf.',
+  },
+  {
+    value: 'dropped',
+    label: 'Dropped',
+    icon: CircleSlash,
+    emptyTitle: 'Nothing dropped yet',
+    emptyCopy: 'Games you decide to set aside will show up here once you mark them as dropped.',
+  },
+  {
+    value: 'wishlist',
+    label: 'Wishlist',
+    icon: Bookmark,
+    emptyTitle: 'Your wishlist is empty',
+    emptyCopy: 'Add the games you want to play someday and mark them as wishlist.',
+  },
+]
 
 const SORT_OPTIONS: { key: SortKey; label: string }[] = [
   { key: 'title', label: 'Title' },
@@ -87,6 +123,7 @@ export function CollectionView() {
   })
   const [isMounted, setIsMounted] = useState(false)
   const [formTarget, setFormTarget] = useState<FormTarget | null>(null)
+  const [activeStatus, setActiveStatus] = useState<PlayedStatus>('completed')
   const [sortKey, setSortKey] = useState<SortKey>('title')
   const [sortDirection, setSortDirection] = useState<SortDirection>('asc')
   const [viewMode, setViewMode] = useState<ViewMode>('card')
@@ -105,12 +142,14 @@ export function CollectionView() {
   }, [games, isMounted])
 
   function handleSave(game: CollectionGame) {
+    const isNewGame = !game.id
     setGames((current) => {
       if (current.some((entry) => entry.id === game.id)) {
         return current.map((entry) => (entry.id === game.id ? game : entry))
       }
       return [{ ...game, id: createId(), added_at: Date.now() }, ...current]
     })
+    if (isNewGame) setActiveStatus(game.played_status)
     setFormTarget(null)
   }
 
@@ -128,18 +167,31 @@ export function CollectionView() {
     setSortDirection(key === 'title' ? 'asc' : 'desc')
   }
 
+  const statusCounts = useMemo(() => {
+    const counts: Record<PlayedStatus, number> = { completed: 0, dropped: 0, wishlist: 0 }
+    for (const game of games) counts[game.played_status] += 1
+    return counts
+  }, [games])
+
+  const statusGames = useMemo(
+    () => games.filter((game) => game.played_status === activeStatus),
+    [games, activeStatus],
+  )
+
   const sortedGames = useMemo(
-    () => sortGames(games, sortKey, sortDirection),
-    [games, sortKey, sortDirection],
+    () => sortGames(statusGames, sortKey, sortDirection),
+    [statusGames, sortKey, sortDirection],
   )
 
   if (!isMounted) return null
 
-  const ratedGames = games.filter((game) => game.user_rating !== null)
+  const activeTab = SECTION_TABS.find((tab) => tab.value === activeStatus) ?? SECTION_TABS[0]
+  const ActiveTabIcon = activeTab.icon
+  const ratedGames = statusGames.filter((game) => game.user_rating !== null)
   const averageRating = ratedGames.length
     ? ratedGames.reduce((total, game) => total + (game.user_rating ?? 0), 0) / ratedGames.length
     : null
-  const totalPlaytime = games.reduce((total, game) => total + (game.playtime ?? 0), 0)
+  const totalPlaytime = statusGames.reduce((total, game) => total + (game.playtime ?? 0), 0)
 
   const editingGame =
     formTarget?.mode === 'edit' ? games.find((game) => game.id === formTarget.gameId) ?? null : null
@@ -170,9 +222,9 @@ export function CollectionView() {
           <div>
             <p className="collection-kicker">YOUR SHELF</p>
             <h1>Your game collection.</h1>
-            {games.length > 0 && (
+            {statusGames.length > 0 && (
               <p className="collection-stats" role="status">
-                <span>{games.length} {games.length === 1 ? 'game' : 'games'}</span>
+                <span>{statusGames.length} {statusGames.length === 1 ? 'game' : 'games'}</span>
                 {averageRating !== null && (
                   <span>avg {averageRating.toFixed(1)} / 10</span>
                 )}
@@ -182,14 +234,26 @@ export function CollectionView() {
               </p>
             )}
           </div>
-          <button
-            className="collection-add-button"
-            type="button"
-            onClick={() => setFormTarget({ mode: 'add' })}
-          >
-            <Plus aria-hidden="true" size={17} />
-            Add new game
-          </button>
+
+          <div className="collection-tabs" role="group" aria-label="Collection sections">
+            {SECTION_TABS.map((tab) => {
+              const Icon = tab.icon
+              const isActive = activeStatus === tab.value
+              return (
+                <button
+                  key={tab.value}
+                  type="button"
+                  className="collection-tab"
+                  aria-pressed={isActive}
+                  onClick={() => setActiveStatus(tab.value)}
+                >
+                  <Icon aria-hidden="true" size={15} />
+                  {tab.label}
+                  <span className="collection-tab-count">{statusCounts[tab.value]}</span>
+                </button>
+              )
+            })}
+          </div>
         </section>
 
         {games.length === 0 ? (
@@ -199,14 +263,14 @@ export function CollectionView() {
             </span>
             <h2>Nothing on the shelf yet</h2>
             <p>Add your first game to start the collection. Search IGDB or type the details in yourself.</p>
-            <button
-              className="collection-add-button"
-              type="button"
-              onClick={() => setFormTarget({ mode: 'add' })}
-            >
-              <Plus aria-hidden="true" size={17} />
-              Add new game
-            </button>
+          </section>
+        ) : statusGames.length === 0 ? (
+          <section className="collection-empty">
+            <span className="collection-empty-icon" aria-hidden="true">
+              <ActiveTabIcon size={26} />
+            </span>
+            <h2>{activeTab.emptyTitle}</h2>
+            <p>{activeTab.emptyCopy}</p>
           </section>
         ) : (
           <>
@@ -263,7 +327,7 @@ export function CollectionView() {
 
             <ul
               className={`collection-grid${isPosterView ? ' is-poster' : ''}`}
-              aria-label="Your games"
+              aria-label={`${activeTab.label} games`}
             >
               {sortedGames.map((game) => (
                 <li key={game.id}>
@@ -312,6 +376,16 @@ export function CollectionView() {
           </>
         )}
       </div>
+
+      <button
+        className="collection-fab"
+        type="button"
+        aria-label="Add new game"
+        title="Add new game"
+        onClick={() => setFormTarget({ mode: 'add' })}
+      >
+        <Plus aria-hidden="true" size={24} />
+      </button>
 
       {formTarget && formGame && (
         <GameForm

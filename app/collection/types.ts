@@ -2,6 +2,22 @@ export const COLLECTION_STORAGE_KEY = 'tierly-collection'
 
 export const DIFFICULTY_OPTIONS = ['Very easy', 'Easy', 'Normal', 'Hard', 'Very hard'] as const
 
+export const PLAYED_STATUS_OPTIONS = [
+  { value: 'completed', label: 'Completed' },
+  { value: 'dropped', label: 'Dropped' },
+  { value: 'wishlist', label: 'Wishlist' },
+] as const
+
+export type PlayedStatus = (typeof PLAYED_STATUS_OPTIONS)[number]['value']
+
+export const DEFAULT_PLAYED_STATUS: PlayedStatus = 'completed'
+
+export function asPlayedStatus(value: unknown): PlayedStatus {
+  return PLAYED_STATUS_OPTIONS.some((option) => option.value === value)
+    ? (value as PlayedStatus)
+    : DEFAULT_PLAYED_STATUS
+}
+
 export type CollectionGame = {
   id: string
   igdb_id: number | null
@@ -15,6 +31,7 @@ export type CollectionGame = {
   publishers: string[]
   image_url_medium: string
   user_rating: number | null
+  played_status: PlayedStatus
   completion_date: string
   difficulty: string
   playtime: number | null
@@ -36,6 +53,7 @@ export function createEmptyGame(): CollectionGame {
     publishers: [],
     image_url_medium: '',
     user_rating: null,
+    played_status: DEFAULT_PLAYED_STATUS,
     completion_date: '',
     difficulty: '',
     playtime: null,
@@ -137,6 +155,7 @@ function parseStoredGame(value: unknown): CollectionGame | null {
     publishers: asStringArray(raw.publishers),
     image_url_medium: asString(raw.image_url_medium).slice(0, 500),
     user_rating: asOptionalNumber(raw.user_rating, 0, 10),
+    played_status: asPlayedStatus(raw.played_status),
     completion_date: asIsoDate(raw.completion_date),
     difficulty: asString(raw.difficulty).slice(0, 40),
     playtime: asOptionalNumber(raw.playtime, 0, 10000),

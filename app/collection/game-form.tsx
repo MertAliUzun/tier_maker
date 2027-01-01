@@ -3,15 +3,23 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, KeyboardEvent } from 'react'
 import useSWR from 'swr'
-import { Check, Gamepad2, Plus, Search, Trash2, X } from 'lucide-react'
+import { Bookmark, Check, CircleCheck, CircleSlash, Gamepad2, Plus, Search, Trash2, X } from 'lucide-react'
 import { DateField } from './date-field'
 import { StarRating } from './star-rating'
 import { TagInput } from './tag-input'
 import {
   DIFFICULTY_OPTIONS,
+  PLAYED_STATUS_OPTIONS,
   isSafeImageUrl,
   type CollectionGame,
+  type PlayedStatus,
 } from './types'
+
+const PLAYED_STATUS_ICONS: Record<PlayedStatus, typeof CircleCheck> = {
+  completed: CircleCheck,
+  dropped: CircleSlash,
+  wishlist: Bookmark,
+}
 
 type IgdbResult = {
   id: string
@@ -39,6 +47,7 @@ type GameFormState = {
   developers: string[]
   publishers: string[]
   user_rating: number | null
+  played_status: PlayedStatus
   completion_date: string
   difficulty: string
   playtime: string
@@ -66,6 +75,7 @@ function toFormState(game: CollectionGame): GameFormState {
     developers: game.developers,
     publishers: game.publishers,
     user_rating: game.user_rating,
+    played_status: game.played_status,
     completion_date: game.completion_date,
     difficulty: game.difficulty,
     playtime: game.playtime === null ? '' : String(game.playtime),
@@ -203,6 +213,7 @@ export function GameForm({ game, isNew, onSave, onDelete, onClose }: GameFormPro
         form.user_rating === null
           ? null
           : Math.min(10, Math.max(0, Math.round(form.user_rating * 2) / 2)),
+      played_status: form.played_status,
       completion_date: form.completion_date.trim(),
       difficulty: form.difficulty,
       playtime: parseOptionalNumber(form.playtime, 0, 10000),
@@ -355,10 +366,10 @@ export function GameForm({ game, isNew, onSave, onDelete, onClose }: GameFormPro
                 )}
               </div>
               <div className="collection-field">
-                <label htmlFor="game-description">Description</label>
                 <textarea
                   id="game-description"
                   className="collection-textarea"
+                  aria-label="Description"
                   rows={4}
                   maxLength={4000}
                   value={form.description}
@@ -449,6 +460,33 @@ export function GameForm({ game, isNew, onSave, onDelete, onClose }: GameFormPro
             <p className="collection-panel-title" aria-hidden="true">
               Your log
             </p>
+            <div className="collection-field" role="radiogroup" aria-labelledby="game-status-label">
+              <span className="collection-field-label" id="game-status-label">
+                Played status
+              </span>
+              <div className="collection-status-options">
+                {PLAYED_STATUS_OPTIONS.map((option) => {
+                  const Icon = PLAYED_STATUS_ICONS[option.value]
+                  const isActive = form.played_status === option.value
+                  return (
+                    <label
+                      key={option.value}
+                      className={`collection-status-option${isActive ? ' is-active' : ''}`}
+                    >
+                      <input
+                        type="radio"
+                        name="played-status"
+                        value={option.value}
+                        checked={isActive}
+                        onChange={() => update('played_status', option.value)}
+                      />
+                      <Icon aria-hidden="true" size={14} />
+                      <span>{option.label}</span>
+                    </label>
+                  )
+                })}
+              </div>
+            </div>
             <div className="collection-personal-grid">
               <DateField
                 id="game-completion"
