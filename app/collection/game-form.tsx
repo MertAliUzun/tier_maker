@@ -89,6 +89,7 @@ export function GameForm({ game, isNew, onSave, onDelete, onClose }: GameFormPro
   const [query, setQuery] = useState('')
   const [debouncedQuery, setDebouncedQuery] = useState('')
   const [filledName, setFilledName] = useState('')
+  const [searchPinned, setSearchPinned] = useState(false)
   const [nameError, setNameError] = useState('')
   const [confirmDelete, setConfirmDelete] = useState(false)
   const dialogRef = useRef<HTMLElement>(null)
@@ -149,6 +150,7 @@ export function GameForm({ game, isNew, onSave, onDelete, onClose }: GameFormPro
     setQuery('')
     setDebouncedQuery('')
     setFilledName(result.name)
+    setSearchPinned(false)
     setNameError('')
   }
 
@@ -210,6 +212,7 @@ export function GameForm({ game, isNew, onSave, onDelete, onClose }: GameFormPro
 
   const showCover = isSafeImageUrl(form.image_url_medium)
   const trimmedQuery = query.trim()
+  const isSearchCollapsed = form.igdb_id !== null && !searchPinned
 
   return (
     <div
@@ -237,7 +240,12 @@ export function GameForm({ game, isNew, onSave, onDelete, onClose }: GameFormPro
         </header>
 
         <form className="collection-form" onSubmit={handleSubmit} noValidate>
-          <div className="collection-search">
+          <div
+            className={`collection-search${isSearchCollapsed ? ' is-collapsed' : ''}`}
+            onMouseDown={() => {
+              if (isSearchCollapsed) setSearchPinned(true)
+            }}
+          >
             <label className="sr-only" htmlFor="collection-game-search">
               Search IGDB for a game
             </label>
@@ -346,7 +354,18 @@ export function GameForm({ game, isNew, onSave, onDelete, onClose }: GameFormPro
                   </span>
                 )}
               </div>
-              <p className="collection-cover-hint">Cover art is pulled from IGDB when you pick a game.</p>
+              <div className="collection-field">
+                <label htmlFor="game-description">Description</label>
+                <textarea
+                  id="game-description"
+                  className="collection-textarea"
+                  rows={4}
+                  maxLength={4000}
+                  value={form.description}
+                  placeholder="What is this game about?"
+                  onChange={(event) => update('description', event.target.value)}
+                />
+              </div>
             </div>
 
             <div className="collection-fields">
@@ -386,19 +405,6 @@ export function GameForm({ game, isNew, onSave, onDelete, onClose }: GameFormPro
                   values={form.platforms}
                   placeholder="PC, PlayStation 5… press Enter"
                   onChange={(values) => update('platforms', values)}
-                />
-              </div>
-
-              <div className="collection-field">
-                <label htmlFor="game-description">Description</label>
-                <textarea
-                  id="game-description"
-                  className="collection-textarea"
-                  rows={4}
-                  maxLength={4000}
-                  value={form.description}
-                  placeholder="What is this game about?"
-                  onChange={(event) => update('description', event.target.value)}
                 />
               </div>
 
@@ -444,13 +450,6 @@ export function GameForm({ game, isNew, onSave, onDelete, onClose }: GameFormPro
               Your log
             </p>
             <div className="collection-personal-grid">
-              <div className="collection-field collection-rating-field">
-                <span className="collection-field-label">Your rating</span>
-                <StarRating
-                  value={form.user_rating}
-                  onChange={(value) => update('user_rating', value)}
-                />
-              </div>
               <DateField
                 id="game-completion"
                 label="Completion date"
@@ -491,6 +490,14 @@ export function GameForm({ game, isNew, onSave, onDelete, onClose }: GameFormPro
                   <span aria-hidden="true">hours</span>
                 </div>
               </div>
+            </div>
+
+            <div className="collection-field collection-rating-field">
+              <span className="collection-field-label">Your rating</span>
+              <StarRating
+                value={form.user_rating}
+                onChange={(value) => update('user_rating', value)}
+              />
             </div>
 
             <div className="collection-field">

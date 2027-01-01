@@ -5274,14 +5274,6 @@ body {
   line-height: 1.05;
 }
 
-.collection-lede {
-  max-width: 52ch;
-  margin: 12px 0 0;
-  color: var(--ui-muted);
-  font-size: 14px;
-  line-height: 1.55;
-}
-
 .collection-stats {
   display: flex;
   flex-wrap: wrap;
@@ -5337,6 +5329,82 @@ body {
 .collection-add-button:focus-visible {
   outline: 2px solid var(--ui-accent);
   outline-offset: 3px;
+}
+
+.collection-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.collection-sort,
+.collection-view-toggle {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--ui-line);
+  border-radius: 12px;
+  background: var(--ui-panel);
+}
+
+.collection-sort-label {
+  padding: 0 8px 0 7px;
+  color: var(--ui-muted);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.collection-sort-button,
+.collection-view-toggle button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ui-muted);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 150ms ease, background 150ms ease;
+}
+
+.collection-sort-button:hover,
+.collection-view-toggle button:hover {
+  color: var(--ui-text);
+}
+
+.collection-sort-button.is-active {
+  background: color-mix(in srgb, var(--ui-accent) 16%, var(--ui-panel));
+  color: var(--ui-text);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui-accent) 42%, transparent);
+}
+
+.collection-sort-button.is-active svg {
+  color: var(--ui-accent);
+}
+
+.collection-view-toggle button[aria-pressed='true'] {
+  background: var(--ui-accent);
+  color: var(--ui-accent-ink);
+}
+
+.collection-sort-button:focus-visible,
+.collection-view-toggle button:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 1px;
 }
 
 .collection-grid {
@@ -5431,7 +5499,7 @@ body {
 .collection-card-body {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 8px;
   padding: 12px 13px 14px;
 }
 
@@ -5446,30 +5514,45 @@ body {
   line-height: 1.3;
 }
 
-.collection-card-meta {
-  color: var(--ui-muted);
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1.4;
+.collection-stars.collection-stars-compact {
+  gap: 1px;
 }
 
-.collection-card-genres {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin-top: 2px;
+.collection-stars-compact .collection-star {
+  --star-size: 11px;
 }
 
-.collection-card-genres > span {
-  padding: 2px 6px;
-  border-radius: 6px;
-  border: 1px solid var(--ui-line);
+.collection-stars-compact .collection-star-base {
+  color: color-mix(in srgb, var(--ui-muted) 45%, transparent);
+}
+
+.collection-grid.is-poster {
+  grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+  gap: 14px;
+}
+
+.collection-card-poster {
+  border-color: transparent;
+  border-radius: 14px;
   background: var(--ui-panel);
-  color: var(--ui-muted);
-  font-size: 9.5px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  white-space: nowrap;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.22);
+}
+
+.collection-card-poster:hover {
+  border-color: color-mix(in srgb, var(--ui-accent) 55%, var(--ui-line));
+  box-shadow: 0 18px 36px rgba(0, 0, 0, 0.34);
+}
+
+.collection-card-poster .collection-card-rating {
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: opacity 160ms ease, transform 160ms ease;
+}
+
+.collection-card-poster:hover .collection-card-rating,
+.collection-card-poster:focus-visible .collection-card-rating {
+  opacity: 1;
+  transform: translateY(0);
 }
 
 .collection-empty {
@@ -5588,9 +5671,15 @@ body {
 }
 
 .collection-search {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.collection-search.is-collapsed {
+  padding-block: 18px;
+  margin-block: -18px;
 }
 
 .collection-search-box {
@@ -5598,11 +5687,32 @@ body {
   align-items: center;
   gap: 10px;
   padding: 0 16px;
+  max-height: 64px;
+  overflow: hidden;
   border: 1px solid var(--ui-line);
   border-radius: 14px;
   background: var(--ui-panel);
   color: var(--ui-muted);
-  transition: border-color 150ms ease, box-shadow 150ms ease;
+  transition: border-color 150ms ease, box-shadow 150ms ease, opacity 180ms ease,
+    max-height 200ms ease;
+}
+
+.collection-search.is-collapsed .collection-search-box {
+  max-height: 0;
+  border-color: transparent;
+  opacity: 0;
+}
+
+.collection-search.is-collapsed:hover .collection-search-box {
+  max-height: 64px;
+  border-color: var(--ui-line);
+  opacity: 0.6;
+}
+
+.collection-search.is-collapsed:focus-within .collection-search-box {
+  max-height: 64px;
+  border-color: var(--ui-line);
+  opacity: 1;
 }
 
 .collection-search-box > svg {
@@ -5750,7 +5860,7 @@ body {
 
 .collection-form-grid {
   display: grid;
-  grid-template-columns: 188px minmax(0, 1fr);
+  grid-template-columns: 280px minmax(0, 1fr);
   gap: 16px 20px;
   align-items: start;
 }
@@ -5788,13 +5898,6 @@ body {
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.02em;
-}
-
-.collection-cover-hint {
-  margin: 0;
-  color: var(--ui-muted);
-  font-size: 11px;
-  line-height: 1.45;
 }
 
 .collection-fields {
@@ -5971,7 +6074,9 @@ body {
 }
 
 .collection-rating-field {
-  grid-column: 1 / -1;
+  align-self: flex-start;
+  width: fit-content;
+  max-width: 100%;
 }
 
 .collection-number {
@@ -6314,13 +6419,25 @@ body {
     width: 100%;
   }
 
+  .collection-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .collection-sort,
+  .collection-view-toggle {
+    width: 100%;
+  }
+
+  .collection-view-toggle button {
+    flex: 1;
+  }
+
   .collection-form-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 
   .collection-cover {
-    flex-direction: row;
-    align-items: flex-start;
     gap: 14px;
   }
 
@@ -6356,6 +6473,11 @@ body {
   .collection-grid {
     grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
     gap: 12px;
+  }
+
+  .collection-grid.is-poster {
+    grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
+    gap: 10px;
   }
 
   .collection-form-actions {
@@ -6401,9 +6523,17 @@ body {
   }
 }
 
+@media (hover: none) {
+  .collection-card-poster .collection-card-rating {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .collection-card,
   .collection-card-media img,
+  .collection-card-poster .collection-card-rating,
   .collection-add-button {
     transition: none;
   }
