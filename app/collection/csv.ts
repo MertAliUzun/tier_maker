@@ -4,6 +4,7 @@ export const COLLECTION_CSV_COLUMNS = [
   'id',
   'igdb_id',
   'name',
+  'sorting_title',
   'platforms',
   'release_date',
   'description',
@@ -13,10 +14,13 @@ export const COLLECTION_CSV_COLUMNS = [
   'publishers',
   'image_url_medium',
   'user_rating',
+  'hype_score',
+  'platinum',
   'played_status',
+  'ownership',
   'completion_date',
   'difficulty',
-  'playtime',
+  'playtime_minutes',
   'notes',
   'added_at',
 ] as const
@@ -44,6 +48,7 @@ function gameToRow(game: CollectionGame) {
     id: game.id,
     igdb_id: game.igdb_id === null ? '' : String(game.igdb_id),
     name: game.name,
+    sorting_title: game.sorting_title,
     platforms: listToCell(game.platforms),
     release_date: game.release_date,
     description: game.description,
@@ -53,10 +58,13 @@ function gameToRow(game: CollectionGame) {
     publishers: listToCell(game.publishers),
     image_url_medium: game.image_url_medium,
     user_rating: game.user_rating === null ? '' : String(game.user_rating),
+    hype_score: game.hype_score === null ? '' : String(game.hype_score),
+    platinum: game.platinum ? 'true' : 'false',
     played_status: game.played_status,
+    ownership: game.ownership,
     completion_date: game.completion_date,
     difficulty: game.difficulty,
-    playtime: game.playtime === null ? '' : String(game.playtime),
+    playtime_minutes: game.playtime_minutes === null ? '' : String(game.playtime_minutes),
     notes: game.notes,
     added_at: String(game.added_at),
   }
@@ -138,7 +146,14 @@ export function csvToGames(text: string): CollectionGame[] {
       const value = (row[index] ?? '').trim()
       if (LIST_COLUMNS.has(header)) {
         raw[header] = cellToList(value)
-      } else if (header === 'igdb_id' || header === 'user_rating' || header === 'playtime' || header === 'added_at') {
+      } else if (
+        header === 'igdb_id' ||
+        header === 'user_rating' ||
+        header === 'hype_score' ||
+        header === 'playtime_minutes' ||
+        header === 'playtime' ||
+        header === 'added_at'
+      ) {
         raw[header] = cellToNumber(value)
       } else {
         raw[header] = value

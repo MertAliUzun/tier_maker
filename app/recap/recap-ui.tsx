@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
-import { AlertCircle, Clapperboard, Download, Gamepad2, Link2, RotateCcw, Tv, Upload } from 'lucide-react'
+import { AlertCircle, Clapperboard, Download, Gamepad2, Layers3, Link2, RotateCcw, Tv, Upload } from 'lucide-react'
 import { RECAP_YEAR, type RecapScope } from '../../lib/recap'
 
 export type RecapMode = 'games' | 'movies' | 'anime'
@@ -183,6 +183,7 @@ export function RecapImportControls({
   mode,
   onModeChange,
   onGamesFile,
+  onCollectionImport,
   onMoviesFile,
   animeProfile,
   onAnimeProfileChange,
@@ -197,6 +198,7 @@ export function RecapImportControls({
   mode: RecapMode
   onModeChange: (mode: RecapMode) => void
   onGamesFile: (event: ChangeEvent<HTMLInputElement>) => void
+  onCollectionImport: () => void
   onMoviesFile: (event: ChangeEvent<HTMLInputElement>) => void
   animeProfile: string
   onAnimeProfileChange: (value: string) => void
@@ -240,6 +242,10 @@ export function RecapImportControls({
         </button>
       </div>
       <div className="recap-hero-actions">
+        <button type="button" className="recap-import-button" onClick={onCollectionImport}>
+          <Layers3 aria-hidden="true" />
+          <span>Import collection</span>
+        </button>
         <ImportCsvButton label="Import games CSV" onFileChange={onGamesFile} />
         <ImportCsvButton label="Import movies CSV" onFileChange={onMoviesFile} />
         {showReset ? (

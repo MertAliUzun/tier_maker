@@ -1,11 +1,13 @@
 'use client'
 
 import { useState } from 'react'
-import { Star } from 'lucide-react'
+import { Star, Trophy } from 'lucide-react'
 
 type StarRatingProps = {
   value: number | null
   onChange: (value: number | null) => void
+  platinum?: boolean
+  onPlatinumChange?: (value: boolean) => void
 }
 
 const STAR_COUNT = 10
@@ -14,10 +16,11 @@ function formatScore(value: number) {
   return Number.isInteger(value) ? String(value) : value.toFixed(1)
 }
 
-export function StarRating({ value, onChange }: StarRatingProps) {
+export function StarRating({ value, onChange, platinum = false, onPlatinumChange }: StarRatingProps) {
   const [hovered, setHovered] = useState<number | null>(null)
   const preview = hovered ?? value
   const shown = preview ?? 0
+  const showCup = Boolean(onPlatinumChange)
 
   return (
     <div className="collection-rating">
@@ -67,11 +70,32 @@ export function StarRating({ value, onChange }: StarRatingProps) {
         })}
       </div>
 
-      {value !== null && (
+      {(showCup || value !== null) && (
         <div className="collection-rating-meta">
-          <button type="button" className="collection-rating-clear" onClick={() => onChange(null)}>
-            Clear
-          </button>
+          {showCup && (
+            <button
+              type="button"
+              className={`collection-platinum${platinum ? ' is-active' : ''}`}
+              aria-pressed={platinum}
+              aria-label="Platinum"
+              title={platinum ? 'Platinum earned — click to remove' : 'Mark as platinum'}
+              onClick={() => onPlatinumChange?.(!platinum)}
+            >
+              <Trophy aria-hidden="true" size={16} />
+            </button>
+          )}
+          {value !== null && (
+            <button
+              type="button"
+              className="collection-rating-clear"
+              onClick={() => {
+                onChange(null)
+                if (platinum) onPlatinumChange?.(false)
+              }}
+            >
+              Clear
+            </button>
+          )}
         </div>
       )}
     </div>
