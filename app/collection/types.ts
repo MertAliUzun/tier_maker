@@ -5,7 +5,7 @@ export const DIFFICULTY_OPTIONS = ['Very easy', 'Easy', 'Normal', 'Hard', 'Very 
 export const PLAYED_STATUS_OPTIONS = [
   { value: 'completed', label: 'Completed' },
   { value: 'dropped', label: 'Dropped' },
-  { value: 'wishlist', label: 'Wishlist' },
+  { value: 'backlog', label: 'Backlog' },
 ] as const
 
 export type PlayedStatus = (typeof PLAYED_STATUS_OPTIONS)[number]['value']
@@ -13,15 +13,44 @@ export type PlayedStatus = (typeof PLAYED_STATUS_OPTIONS)[number]['value']
 export const DEFAULT_PLAYED_STATUS: PlayedStatus = 'completed'
 
 export function asPlayedStatus(value: unknown): PlayedStatus {
+  // Collections saved before Backlog replaced Wishlist still store "wishlist".
+  if (value === 'wishlist') return 'backlog'
   return PLAYED_STATUS_OPTIONS.some((option) => option.value === value)
     ? (value as PlayedStatus)
     : DEFAULT_PLAYED_STATUS
+}
+
+export const OWNERSHIP_OPTIONS = [
+  { value: 'digital', label: 'Digital' },
+  { value: 'owned', label: 'Owned' },
+  { value: 'borrowed', label: 'Borrowed' },
+  { value: 'watched', label: 'Watched' },
+] as const
+
+export type Ownership = (typeof OWNERSHIP_OPTIONS)[number]['value']
+
+export const DEFAULT_OWNERSHIP: Ownership = 'digital'
+
+export function asOwnership(value: unknown): Ownership {
+  return OWNERSHIP_OPTIONS.some((option) => option.value === value)
+    ? (value as Ownership)
+    : DEFAULT_OWNERSHIP
+}
+
+function asBoolean(value: unknown) {
+  if (typeof value === 'boolean') return value
+  if (typeof value === 'number') return value === 1
+  if (typeof value === 'string') {
+    return ['true', '1', 'yes', 'on'].includes(value.trim().toLowerCase())
+  }
+  return false
 }
 
 export type CollectionGame = {
   id: string
   igdb_id: number | null
   name: string
+  sorting_title: string
   platforms: string[]
   release_date: string
   description: string
@@ -32,7 +61,9 @@ export type CollectionGame = {
   image_url_medium: string
   user_rating: number | null
   hype_score: number | null
+  platinum: boolean
   played_status: PlayedStatus
+  ownership: Ownership
   completion_date: string
   difficulty: string
   playtime_minutes: number | null
@@ -47,6 +78,7 @@ export function createEmptyGame(): CollectionGame {
     id: '',
     igdb_id: null,
     name: '',
+    sorting_title: '',
     platforms: [],
     release_date: '',
     description: '',
@@ -57,7 +89,9 @@ export function createEmptyGame(): CollectionGame {
     image_url_medium: '',
     user_rating: null,
     hype_score: null,
+    platinum: false,
     played_status: DEFAULT_PLAYED_STATUS,
+    ownership: DEFAULT_OWNERSHIP,
     completion_date: '',
     difficulty: '',
     playtime_minutes: null,
@@ -166,6 +200,7 @@ export function parseCollectionGame(value: unknown): CollectionGame | null {
     igdb_id:
       typeof raw.igdb_id === 'number' && Number.isFinite(raw.igdb_id) ? raw.igdb_id : null,
     name: name.slice(0, 200),
+    sorting_title: asString(raw.sorting_title).trim().slice(0, 200),
     platforms: asStringArray(raw.platforms),
     release_date: asString(raw.release_date).slice(0, 20),
     description: asString(raw.description).slice(0, 4000),
@@ -176,7 +211,9 @@ export function parseCollectionGame(value: unknown): CollectionGame | null {
     image_url_medium: asString(raw.image_url_medium).slice(0, 500),
     user_rating: asOptionalNumber(raw.user_rating, 0, 10),
     hype_score: asHalfStepNumber(raw.hype_score, 5),
+    platinum: asBoolean(raw.platinum),
     played_status: asPlayedStatus(raw.played_status),
+    ownership: asOwnership(raw.ownership),
     completion_date: asIsoDate(raw.completion_date),
     difficulty: asString(raw.difficulty).slice(0, 40),
     playtime_minutes: parsePlaytimeMinutes(raw),

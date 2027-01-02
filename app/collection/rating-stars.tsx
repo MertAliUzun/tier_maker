@@ -1,4 +1,4 @@
-import { Heart, Star } from 'lucide-react'
+import { Heart, Star, Trophy } from 'lucide-react'
 
 type RatingStarsProps = {
   value: number
@@ -6,6 +6,15 @@ type RatingStarsProps = {
 
 const STAR_COUNT = 10
 const HEART_COUNT = 5
+
+export function PlatinumMark() {
+  return (
+    <span className="collection-card-platinum" title="Platinum">
+      <Trophy aria-hidden="true" size={13} strokeWidth={2.2} />
+      <span className="sr-only">Platinum</span>
+    </span>
+  )
+}
 
 export function RatingStars({ value }: RatingStarsProps) {
   return (

@@ -21,7 +21,7 @@ import {
 import { toPng } from 'html-to-image'
 import { csvToGames, gamesToCsv, mergeCollectionGames } from './csv'
 import { GameForm } from './game-form'
-import { HypeHearts, RatingStars } from './rating-stars'
+import { HypeHearts, PlatinumMark, RatingStars } from './rating-stars'
 import {
   COLLECTION_STORAGE_KEY,
   createEmptyGame,
@@ -61,11 +61,11 @@ const SECTION_TABS: SectionTab[] = [
     emptyCopy: 'Games you decide to set aside will show up here once you mark them as dropped.',
   },
   {
-    value: 'wishlist',
-    label: 'Wishlist',
+    value: 'backlog',
+    label: 'Backlog',
     icon: Bookmark,
-    emptyTitle: 'Your wishlist is empty',
-    emptyCopy: 'Add the games you want to play someday and mark them as wishlist.',
+    emptyTitle: 'Your backlog is empty',
+    emptyCopy: 'Add the games you want to play someday and mark them as backlog.',
   },
 ]
 
@@ -77,10 +77,14 @@ const SORT_OPTIONS: { key: SortKey; label: string }[] = [
   { key: 'completion_date', label: 'Completion date' },
 ]
 
-const WISHLIST_SCORE_LABEL = 'Hype score'
+const BACKLOG_SCORE_LABEL = 'Hype score'
 
 function sortOptionLabel(option: { key: SortKey; label: string }, status: PlayedStatus) {
-  return option.key === 'score' && status === 'wishlist' ? WISHLIST_SCORE_LABEL : option.label
+  return option.key === 'score' && status === 'backlog' ? BACKLOG_SCORE_LABEL : option.label
+}
+
+function sortTitle(game: CollectionGame) {
+  return game.sorting_title.trim() || game.name
 }
 
 const VIEW_OPTIONS: { key: ViewMode; label: string; icon: typeof LayoutGrid }[] = [
@@ -95,13 +99,13 @@ function formatNumber(value: number) {
 function sortValue(game: CollectionGame, key: SortKey, status: PlayedStatus) {
   switch (key) {
     case 'title':
-      return game.name
+      return sortTitle(game)
     case 'release_date':
       return game.release_date || null
     case 'completion_date':
       return game.completion_date || null
     case 'score':
-      return status === 'wishlist' ? game.hype_score : game.user_rating
+      return status === 'backlog' ? game.hype_score : game.user_rating
     case 'playtime':
       return game.playtime_minutes
   }
@@ -118,7 +122,7 @@ function sortGames(
     const aValue = sortValue(a, key, status)
     const bValue = sortValue(b, key, status)
     // Games without a value for the chosen field always sink to the bottom.
-    if (aValue === null && bValue === null) return a.name.localeCompare(b.name)
+    if (aValue === null && bValue === null) return sortTitle(a).localeCompare(sortTitle(b))
     if (aValue === null) return 1
     if (bValue === null) return -1
     const comparison =
@@ -128,7 +132,7 @@ function sortGames(
             sensitivity: 'base',
             numeric: true,
           })
-    if (comparison === 0) return a.name.localeCompare(b.name)
+    if (comparison === 0) return sortTitle(a).localeCompare(sortTitle(b))
     return comparison * factor
   })
 }
@@ -291,7 +295,7 @@ export function CollectionView() {
   }
 
   const statusCounts = useMemo(() => {
-    const counts: Record<PlayedStatus, number> = { completed: 0, dropped: 0, wishlist: 0 }
+    const counts: Record<PlayedStatus, number> = { completed: 0, dropped: 0, backlog: 0 }
     for (const game of games) counts[game.played_status] += 1
     return counts
   }, [games])
@@ -499,8 +503,8 @@ export function CollectionView() {
               aria-label={`${activeTab.label} games`}
             >
               {sortedGames.map((game) => {
-                const isWishlist = activeStatus === 'wishlist'
-                const scoreValue = isWishlist ? game.hype_score : game.user_rating
+                const isBacklog = activeStatus === 'backlog'
+                const scoreValue = isBacklog ? game.hype_score : game.user_rating
                 return (
                   <li key={game.id}>
                     <button
@@ -508,11 +512,11 @@ export function CollectionView() {
                       className={`collection-card${isPosterView ? ' collection-card-poster' : ''}`}
                       aria-label={`Edit ${game.name}${
                         scoreValue !== null
-                          ? isWishlist
+                          ? isBacklog
                             ? `, hype ${formatNumber(scoreValue)} out of 5`
                             : `, rated ${formatNumber(scoreValue)} out of 10`
                           : ''
-                      }`}
+                      }${game.platinum ? ', platinum' : ''}`}
                       onClick={() => setFormTarget({ mode: 'edit', gameId: game.id })}
                     >
                       <span className="collection-card-media">
@@ -531,11 +535,12 @@ export function CollectionView() {
                             <Gamepad2 size={26} />
                           </span>
                         )}
+                        {isPosterView && game.platinum && <PlatinumMark />}
                         {isPosterView && scoreValue !== null && (
                           <span
-                            className={`collection-card-rating${isWishlist ? ' is-hype' : ''}`}
+                            className={`collection-card-rating${isBacklog ? ' is-hype' : ''}`}
                           >
-                            {isWishlist ? (
+                            {isBacklog ? (
                               <Heart aria-hidden="true" size={11} />
                             ) : (
                               <Star aria-hidden="true" size={11} />
@@ -547,12 +552,17 @@ export function CollectionView() {
                       {!isPosterView && (
                         <span className="collection-card-body">
                           <span className="collection-card-title">{game.name}</span>
-                          {scoreValue !== null &&
-                            (isWishlist ? (
-                              <HypeHearts value={scoreValue} />
-                            ) : (
-                              <RatingStars value={scoreValue} />
-                            ))}
+                          {(scoreValue !== null || game.platinum) && (
+                            <span className="collection-card-meta">
+                              {scoreValue !== null &&
+                                (isBacklog ? (
+                                  <HypeHearts value={scoreValue} />
+                                ) : (
+                                  <RatingStars value={scoreValue} />
+                                ))}
+                              {game.platinum && <PlatinumMark />}
+                            </span>
+                          )}
                         </span>
                       )}
                     </button>
