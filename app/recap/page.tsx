@@ -12,7 +12,7 @@ import {
 import { RecapDashboard } from './recap-dashboard'
 
 export const metadata: Metadata = {
-  title: '2026 Recap — tierly',
+  title: '2026 Recap — Zen Game Collection',
   description:
     'Your year in games, movies, and anime: top-rated favorites, genres, studios, production companies, franchises, and month-by-month highlights.',
 }

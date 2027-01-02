@@ -350,9 +350,9 @@ export default function AwardsListPage() {
   return (
     <main className="app dark awards-app">
       <header className="site-header awards-header">
-        <a className="brand" href="/" aria-label="tierly home">
+        <a className="brand" href="/" aria-label="Zen Game Collection home">
           <span className="brand-mark"><Gamepad2 aria-hidden="true" /></span>
-          <span>tierly</span>
+          <span>Zen Game Collection</span>
         </a>
         <nav className="topbar-switch" aria-label="Main navigation">
           <a href="/">Collection</a>

@@ -10,12 +10,14 @@ import {
   Download,
   GalleryVerticalEnd,
   Gamepad2,
+  ImageDown,
   LayoutGrid,
   Layers3,
   Plus,
   Star,
   Upload,
 } from 'lucide-react'
+import { toPng } from 'html-to-image'
 import { csvToGames, gamesToCsv, mergeCollectionGames } from './csv'
 import { GameForm } from './game-form'
 import { RatingStars } from './rating-stars'
@@ -133,7 +135,9 @@ export function CollectionView() {
   const [transferStatus, setTransferStatus] = useState<{ text: string; isError: boolean } | null>(
     null,
   )
+  const [isCapturing, setIsCapturing] = useState(false)
   const csvInputRef = useRef<HTMLInputElement>(null)
+  const captureRef = useRef<HTMLUListElement>(null)
 
   useEffect(() => {
     setIsMounted(true)
@@ -218,6 +222,53 @@ export function CollectionView() {
     }
   }
 
+  async function handleSaveImage() {
+    const element = captureRef.current
+    if (!element || isCapturing) return
+
+    setIsCapturing(true)
+    setTransferStatus(null)
+    await new Promise((resolve) => window.setTimeout(resolve, 100))
+
+    try {
+      const captureImages = Array.from(element.querySelectorAll('img'))
+      await Promise.all(captureImages.map((image) => image.decode().catch(() => undefined)))
+
+      const capturePadding = 24
+      const captureWidth = element.scrollWidth + capturePadding * 2
+      const captureHeight = element.scrollHeight + capturePadding * 2
+      const dataUrl = await toPng(element, {
+        pixelRatio: 2,
+        width: captureWidth,
+        height: captureHeight,
+        backgroundColor: '#0f1115',
+        imagePlaceholder:
+          'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
+        style: {
+          padding: `${capturePadding}px`,
+          maxHeight: 'none',
+          height: `${captureHeight}px`,
+          overflow: 'visible',
+        },
+      })
+
+      const slug = activeStatus === 'completed' ? 'collection' : activeStatus
+      const link = document.createElement('a')
+      link.download = `zen-${slug}.png`
+      link.href = dataUrl
+      link.click()
+      setTransferStatus({ text: `Saved your ${slug === 'collection' ? 'collection' : slug} as an image.`, isError: false })
+    } catch (error) {
+      console.error('Collection image export failed:', error)
+      setTransferStatus({
+        text: 'Could not create the image. Please try again.',
+        isError: true,
+      })
+    } finally {
+      setIsCapturing(false)
+    }
+  }
+
   function handleSortSelect(key: SortKey) {
     if (key === sortKey) {
       setSortDirection((current) => (current === 'asc' ? 'desc' : 'asc'))
@@ -256,11 +307,11 @@ export function CollectionView() {
   return (
     <main className="app dark collection-app">
       <header className="site-header">
-        <a className="brand" href="/" aria-label="tierly home">
+        <a className="brand" href="/" aria-label="Zen Game Collection home">
           <span className="brand-mark">
             <Layers3 aria-hidden="true" />
           </span>
-          <span>tierly</span>
+          <span>Zen Game Collection</span>
         </a>
         <nav className="topbar-switch" aria-label="Main navigation">
           <a className="topbar-active" href="/" aria-current="page">
@@ -276,20 +327,59 @@ export function CollectionView() {
         <section className="collection-hero">
           <h1 className="sr-only">Your game collection</h1>
 
-          <button
-            type="button"
-            className="collection-transfer-button"
-            onClick={handleExportCsv}
-            disabled={games.length === 0}
-            title={
-              games.length === 0
-                ? 'Add a game before exporting your collection'
-                : 'Download your collection as a CSV file'
-            }
-          >
-            <Download aria-hidden="true" size={15} />
-            Export collection
-          </button>
+          <div className="collection-hero-actions">
+            <button
+              type="button"
+              className="collection-transfer-button"
+              onClick={handleExportCsv}
+              disabled={games.length === 0}
+              title={
+                games.length === 0
+                  ? 'Add a game before exporting your collection'
+                  : 'Download your collection as a CSV file'
+              }
+            >
+              <Download aria-hidden="true" size={15} />
+              Export collection
+            </button>
+
+            <button
+              type="button"
+              className="collection-transfer-button is-load"
+              onClick={() => csvInputRef.current?.click()}
+              title="Load games from a CSV file"
+            >
+              <Upload aria-hidden="true" size={15} />
+              Load collection
+            </button>
+
+            <button
+              type="button"
+              className="collection-transfer-button is-load"
+              onClick={handleSaveImage}
+              disabled={statusGames.length === 0 || isCapturing}
+              title={
+                statusGames.length === 0
+                  ? `Add a game to your ${activeTab.label.toLowerCase()} before saving an image`
+                  : `Save your ${activeTab.label.toLowerCase()} as a PNG image`
+              }
+            >
+              <ImageDown aria-hidden="true" size={15} />
+              {isCapturing ? 'Creating image…' : 'Save image'}
+            </button>
+
+            <input
+              ref={csvInputRef}
+              type="file"
+              accept=".csv,text/csv"
+              className="sr-only"
+              tabIndex={-1}
+              aria-hidden="true"
+              onChange={(event) => {
+                void handleLoadCsv(event.target.files?.[0], event.target)
+              }}
+            />
+          </div>
 
           <div className="collection-tabs" role="group" aria-label="Collection sections">
             {SECTION_TABS.map((tab) => {
@@ -310,27 +400,6 @@ export function CollectionView() {
               )
             })}
           </div>
-
-          <button
-            type="button"
-            className="collection-transfer-button is-load"
-            onClick={() => csvInputRef.current?.click()}
-            title="Load games from a CSV file"
-          >
-            <Upload aria-hidden="true" size={15} />
-            Load collection
-          </button>
-          <input
-            ref={csvInputRef}
-            type="file"
-            accept=".csv,text/csv"
-            className="sr-only"
-            tabIndex={-1}
-            aria-hidden="true"
-            onChange={(event) => {
-              void handleLoadCsv(event.target.files?.[0], event.target)
-            }}
-          />
         </section>
 
         {transferStatus && (
@@ -412,6 +481,7 @@ export function CollectionView() {
             </div>
 
             <ul
+              ref={captureRef}
               className={`collection-grid${isPosterView ? ' is-poster' : ''}`}
               aria-label={`${activeTab.label} games`}
             >
@@ -433,6 +503,7 @@ export function CollectionView() {
                           src={game.image_url_medium}
                           alt=""
                           loading="lazy"
+                          crossOrigin="anonymous"
                           onError={(event) => {
                             event.currentTarget.style.display = 'none'
                           }}

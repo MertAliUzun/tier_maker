@@ -1233,7 +1233,7 @@ export function RecapDashboard({
       const modeSlug = mode === 'anime' ? 'anime' : mode === 'movies' ? 'movies' : 'games'
       const scopeSlug = scope === 'all' ? 'all-time' : String(RECAP_YEAR)
       const link = document.createElement('a')
-      link.download = `tierly-${modeSlug}-recap-${scopeSlug}.png`
+      link.download = `zen-${modeSlug}-recap-${scopeSlug}.png`
       link.href = dataUrl
       link.click()
     } catch (error) {
@@ -1312,11 +1312,11 @@ export function RecapDashboard({
   return (
     <main className="app dark recap-app">
       <header className="site-header">
-        <a className="brand" href="/" aria-label="tierly home">
+        <a className="brand" href="/" aria-label="Zen Game Collection home">
           <span className="brand-mark">
             <Layers3 aria-hidden="true" />
           </span>
-          <span>tierly</span>
+          <span>Zen Game Collection</span>
         </a>
         <nav className="topbar-switch" aria-label="Main navigation">
           <a href="/">Collection</a>

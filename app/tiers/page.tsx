@@ -1402,9 +1402,9 @@ if (overId === "trash-drop-zone") {
     >
       <main className="app dark">
         <header className="site-header">
-          <a className="brand" href="/" aria-label="tierly home">
+          <a className="brand" href="/" aria-label="Zen Game Collection home">
             <span className="brand-mark"><Layers3 aria-hidden="true" /></span>
-            <span>tierly</span>
+            <span>Zen Game Collection</span>
           </a>
           <nav className="topbar-switch" aria-label="Main navigation">
             <a href="/">Collection</a>
