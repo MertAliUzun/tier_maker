@@ -34,10 +34,12 @@ export type CollectionGame = {
   played_status: PlayedStatus
   completion_date: string
   difficulty: string
-  playtime: number | null
+  playtime_minutes: number | null
   notes: string
   added_at: number
 }
+
+export const MAX_PLAYTIME_MINUTES = 9999 * 60 + 59
 
 export function createEmptyGame(): CollectionGame {
   return {
@@ -56,7 +58,7 @@ export function createEmptyGame(): CollectionGame {
     played_status: DEFAULT_PLAYED_STATUS,
     completion_date: '',
     difficulty: '',
-    playtime: null,
+    playtime_minutes: null,
     notes: '',
     added_at: 0,
   }
@@ -135,6 +137,17 @@ function asOptionalNumber(value: unknown, min: number, max: number) {
   return Math.min(max, Math.max(min, value))
 }
 
+function parsePlaytimeMinutes(raw: Record<string, unknown>) {
+  if (typeof raw.playtime_minutes === 'number') {
+    return asOptionalNumber(Math.round(raw.playtime_minutes), 0, MAX_PLAYTIME_MINUTES)
+  }
+  // Older saved collections stored playtime as decimal hours (2.5 -> 150 minutes).
+  if (typeof raw.playtime === 'number') {
+    return asOptionalNumber(Math.round(raw.playtime * 60), 0, MAX_PLAYTIME_MINUTES)
+  }
+  return null
+}
+
 export function parseCollectionGame(value: unknown): CollectionGame | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null
   const raw = value as Record<string, unknown>
@@ -158,7 +171,7 @@ export function parseCollectionGame(value: unknown): CollectionGame | null {
     played_status: asPlayedStatus(raw.played_status),
     completion_date: asIsoDate(raw.completion_date),
     difficulty: asString(raw.difficulty).slice(0, 40),
-    playtime: asOptionalNumber(raw.playtime, 0, 10000),
+    playtime_minutes: parsePlaytimeMinutes(raw),
     notes: asString(raw.notes).slice(0, 2000),
     added_at:
       typeof raw.added_at === 'number' && Number.isFinite(raw.added_at) ? raw.added_at : Date.now(),

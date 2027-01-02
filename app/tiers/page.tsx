@@ -43,6 +43,7 @@ import {
   Sparkles
 } from 'lucide-react'
 import { toPng } from 'html-to-image'
+import { COLLECTION_STORAGE_KEY, isSafeImageUrl, parseStoredGames } from '../collection/types'
 
 type Mode = 'text' | 'image' | 'game' | 'movie' | 'anime'
 
@@ -115,6 +116,7 @@ export default function Page() {
   const [steamProfileUrl, setSteamProfileUrl] = useState("");
   const [steamLoading, setSteamLoading] = useState(false);
   const [steamError, setSteamError] = useState("");
+  const [collectionImportStatus, setCollectionImportStatus] = useState("");
   const [manualGameName, setManualGameName] = useState("");
   const [debouncedGameName, setDebouncedGameName] = useState("");
   const [manualError, setManualError] = useState("");
@@ -799,6 +801,46 @@ if (overId === "trash-drop-zone") {
       setMyAnimeLoading(false)
     }
   }
+
+  const importCollectionGames = () => {
+    setCollectionImportStatus("");
+    try {
+      const collectionGames = parseStoredGames(window.localStorage.getItem(COLLECTION_STORAGE_KEY));
+      if (collectionGames.length === 0) {
+        setCollectionImportStatus("No games found in your collection yet.");
+        return;
+      }
+
+      const existingIds = new Set(images.map((item) => item.id));
+      const existingNames = new Set(images.map((item) => item.label.trim().toLowerCase()));
+      const additions: Item[] = [];
+
+      for (const game of collectionGames) {
+        const nameKey = game.name.trim().toLowerCase();
+        if (existingIds.has(game.id) || existingNames.has(nameKey)) continue;
+        existingIds.add(game.id);
+        existingNames.add(nameKey);
+        additions.push({
+          id: game.id,
+          label: game.name,
+          image: isSafeImageUrl(game.image_url_medium) ? game.image_url_medium : undefined,
+          tierId: null,
+        });
+      }
+
+      if (additions.length === 0) {
+        setCollectionImportStatus("Every game in your collection is already on this tier list.");
+        return;
+      }
+
+      setImages((current) => [...current, ...additions]);
+      setCollectionImportStatus(
+        `Imported ${additions.length} ${additions.length === 1 ? "game" : "games"} from your collection.`
+      );
+    } catch {
+      setCollectionImportStatus("Your collection could not be read. Try again.");
+    }
+  };
 
   const importSteamGames = async () => {
     setSteamError("");
@@ -1741,12 +1783,35 @@ if (overId === "trash-drop-zone") {
     <div>
       <h3>Import Games</h3>
       <p>
-        Add games to your tier list from Steam or a CSV file.
+        Add games to your tier list from your collection, Steam, or a CSV file.
       </p>
     </div>
   </div>
 
   <div className="import-options">
+
+    {/* Collection */}
+    <div className="import-option collection-option">
+      <div className="import-option-header">
+        <div className="import-option-icon">
+          <Layers3 aria-hidden="true" size={19} />
+        </div>
+
+        <div>
+          <h4>Collection</h4>
+          <p>Import games from your collection</p>
+        </div>
+      </div>
+
+      <button className="csv-upload-button" onClick={importCollectionGames}>
+        <Layers3 size={17} aria-hidden="true" />
+        Import from collection
+      </button>
+
+      {collectionImportStatus && (
+        <p className="collection-import-status">{collectionImportStatus}</p>
+      )}
+    </div>
 
     {/* Steam */}
     <div className="import-option steam-option">

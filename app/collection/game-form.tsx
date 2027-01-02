@@ -10,6 +10,7 @@ import { StarRating } from './star-rating'
 import { TagInput } from './tag-input'
 import {
   DIFFICULTY_OPTIONS,
+  MAX_PLAYTIME_MINUTES,
   PLAYED_STATUS_OPTIONS,
   isSafeImageUrl,
   type CollectionGame,
@@ -51,7 +52,7 @@ type GameFormState = {
   played_status: PlayedStatus
   completion_date: string
   difficulty: string
-  playtime: number | null
+  playtime_minutes: number | null
   notes: string
 }
 
@@ -79,14 +80,14 @@ function toFormState(game: CollectionGame): GameFormState {
     played_status: game.played_status,
     completion_date: game.completion_date,
     difficulty: game.difficulty,
-    playtime: game.playtime,
+    playtime_minutes: game.playtime_minutes,
     notes: game.notes,
   }
 }
 
-function normalizePlaytime(value: number | null) {
+function normalizePlaytimeMinutes(value: number | null) {
   if (value === null || !Number.isFinite(value)) return null
-  return Math.min(9999 + 59 / 60, Math.max(0, Math.round(value * 60) / 60))
+  return Math.min(MAX_PLAYTIME_MINUTES, Math.max(0, Math.round(value)))
 }
 
 function cleanTags(values: string[]) {
@@ -215,7 +216,7 @@ export function GameForm({ game, isNew, onSave, onDelete, onClose }: GameFormPro
       played_status: form.played_status,
       completion_date: form.completion_date.trim(),
       difficulty: form.difficulty,
-      playtime: normalizePlaytime(form.playtime),
+      playtime_minutes: normalizePlaytimeMinutes(form.playtime_minutes),
       notes: form.notes.trim(),
     })
   }
@@ -512,8 +513,8 @@ export function GameForm({ game, isNew, onSave, onDelete, onClose }: GameFormPro
               <PlaytimeField
                 id="game-playtime"
                 label="Playtime"
-                value={form.playtime}
-                onChange={(value) => update('playtime', value)}
+                value={form.playtime_minutes}
+                onChange={(value) => update('playtime_minutes', value)}
               />
             </div>
 

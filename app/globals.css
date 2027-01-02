@@ -1843,6 +1843,7 @@ body {
 .csv-upload-button { border-color: var(--ui-line); border-radius: 9px; background: var(--ui-panel); color: var(--ui-text); }
 .csv-upload-button:hover { border-color: var(--ui-muted); background: var(--ui-panel); }
 .csv-format { color: var(--ui-muted); }
+.collection-import-status { margin: 8px 0 0; color: var(--ui-muted); font-size: 11px; line-height: 1.4; }
 .manual-import-row { gap: 12px; align-items: stretch; }
 .manual-game-results { border-color: var(--ui-line); border-radius: 11px; background: var(--ui-surface); }
 .manual-game-result { color: var(--ui-text); }
@@ -2212,7 +2213,7 @@ body {
 .recap-hero {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
   align-items: end;
   gap: clamp(24px, 3vw, 48px);
   padding: 24px 0 36px;
@@ -2338,7 +2339,9 @@ body {
   opacity: 0;
 }
 
-.recap-import-button:focus-within {
+.recap-import-button:focus-within,
+.recap-import-button:focus-visible,
+.recap-reset-button:focus-visible {
   outline: 2px solid var(--recap-blue);
   outline-offset: 2px;
 }
@@ -2390,14 +2393,14 @@ body {
   --tilt-step: 5deg;
   container-type: inline-size;
   display: flex;
-  width: min(100%, 560px);
+  width: min(100%, 620px);
   min-width: 0;
   flex-direction: column;
   justify-self: end;
 }
 
 .recap-hand-deck {
-  --card-w: min(148px, calc((100cqw - 56px) / 3.4));
+  --card-w: min(168px, calc((100cqw - 40px) / 3));
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -2407,7 +2410,7 @@ body {
 }
 
 .recap-hand-deck[data-count='7'] {
-  --card-w: min(140px, calc((100cqw - 60px) / 3.4));
+  --card-w: min(160px, calc((100cqw - 40px) / 3.3));
 }
 
 .recap-hand-deck[data-count='7'] .recap-hand-meta {
@@ -2840,7 +2843,7 @@ body {
 }
 
 .recap-fav-fill.is-top {
-  background: var(--recap-lime);
+  background: var(--recap-blue);
 }
 
 .recap-split {

@@ -30,7 +30,7 @@ function formatPlaytime(totalMinutes: number) {
 
 function toParts(value: number | null) {
   if (value === null) return { hours: 0, minutes: 0 }
-  const totalMinutes = Math.max(0, Math.round(value * 60))
+  const totalMinutes = Math.max(0, Math.round(value))
   return {
     hours: Math.min(MAX_HOURS, Math.floor(totalMinutes / 60)),
     minutes: totalMinutes % 60,
@@ -172,7 +172,7 @@ export function PlaytimeField({ id, label, value, onChange }: PlaytimeFieldProps
   const valueRef = useRef(value)
 
   const { hours, minutes } = toParts(value)
-  const display = value === null ? '' : formatPlaytime(Math.round(value * 60))
+  const display = value === null ? '' : formatPlaytime(Math.round(value))
 
   useEffect(() => {
     valueRef.current = value
@@ -193,7 +193,7 @@ export function PlaytimeField({ id, label, value, onChange }: PlaytimeFieldProps
     const current = toParts(valueRef.current)
     const nextHours = part === 'hours' ? next : current.hours
     const nextMinutes = part === 'minutes' ? next : current.minutes
-    const nextValue = (nextHours * 60 + nextMinutes) / 60
+    const nextValue = nextHours * 60 + nextMinutes
     valueRef.current = nextValue
     onChange(nextValue)
   }

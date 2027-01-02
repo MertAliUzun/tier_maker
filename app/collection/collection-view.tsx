@@ -96,7 +96,7 @@ function sortValue(game: CollectionGame, key: SortKey) {
     case 'user_rating':
       return game.user_rating
     case 'playtime':
-      return game.playtime
+      return game.playtime_minutes
   }
 }
 

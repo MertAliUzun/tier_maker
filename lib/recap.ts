@@ -1,3 +1,5 @@
+import type { CollectionGame } from '../app/collection/types'
+
 export const RECAP_YEAR = 2026
 
 export type RecapScope = 'year' | 'all'
@@ -7,6 +9,16 @@ export const RECAP_CSV_COLUMNS = [
   'platform',
   'release_date',
   'added_on',
+  'user_rating',
+  'playtime_minutes',
+  'genres',
+  'developers',
+  'image_url_medium',
+] as const
+
+const REQUIRED_RECAP_COLUMNS = [
+  'name',
+  'release_date',
   'user_rating',
   'playtime_minutes',
   'genres',
@@ -131,6 +143,15 @@ function normalizeImageUrl(value: string) {
   return ''
 }
 
+function datePartsFromDate(parsed: Date): DateParts {
+  const year = parsed.getUTCFullYear()
+  return {
+    year,
+    monthIndex: parsed.getUTCMonth(),
+    iso: `${year}-${String(parsed.getUTCMonth() + 1).padStart(2, '0')}-${String(parsed.getUTCDate()).padStart(2, '0')}`,
+  }
+}
+
 function parseDate(value: string): DateParts | null {
   const trimmed = value.trim()
   if (!trimmed) return null
@@ -151,12 +172,15 @@ function parseDate(value: string): DateParts | null {
 
   const parsed = new Date(trimmed)
   if (Number.isNaN(parsed.getTime())) return null
-  const year = parsed.getUTCFullYear()
-  return {
-    year,
-    monthIndex: parsed.getUTCMonth(),
-    iso: `${year}-${String(parsed.getUTCMonth() + 1).padStart(2, '0')}-${String(parsed.getUTCDate()).padStart(2, '0')}`,
-  }
+  return datePartsFromDate(parsed)
+}
+
+function parseEpochDate(value: string): DateParts | null {
+  const trimmed = value.trim()
+  if (!/^\d{10,}$/.test(trimmed)) return null
+  const parsed = new Date(Number(trimmed))
+  if (Number.isNaN(parsed.getTime())) return null
+  return datePartsFromDate(parsed)
 }
 
 function parseNumber(value: string) {
@@ -192,7 +216,7 @@ export function parseRecapCsv(text: string): RecapGame[] {
   }
 
   const headers = rows[0].map((header) => header.trim().toLowerCase())
-  const missingColumns = RECAP_CSV_COLUMNS.filter((column) => !headers.includes(column))
+  const missingColumns = REQUIRED_RECAP_COLUMNS.filter((column) => !headers.includes(column))
   if (missingColumns.length > 0) {
     throw new RecapCsvError(`CSV is missing required columns: ${missingColumns.join(', ')}.`)
   }
@@ -206,7 +230,9 @@ export function parseRecapCsv(text: string): RecapGame[] {
     const name = cell('name')
     if (!name) return
 
-    const added = parseDate(cell('added_on'))
+    // Completion date is the primary log date; older CSVs only carry added_on.
+    const added =
+      parseDate(cell('completion_date')) ?? parseDate(cell('added_on')) ?? parseEpochDate(cell('added_at'))
     const released = parseDate(cell('release_date'))
     const ratingRaw = parseNumber(cell('user_rating'))
     const rating = Number.isNaN(ratingRaw)
@@ -218,7 +244,7 @@ export function parseRecapCsv(text: string): RecapGame[] {
     games.push({
       id: `recap-${rowIndex}-${name.toLocaleLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
       name,
-      platform: cell('platform') || 'Unknown',
+      platform: cell('platform') || splitList(cell('platforms'))[0] || 'Unknown',
       releaseDate: released?.iso ?? null,
       addedOn: added?.iso ?? null,
       addedYear: added?.year ?? null,
@@ -236,6 +262,32 @@ export function parseRecapCsv(text: string): RecapGame[] {
   }
 
   return games
+}
+
+export function collectionGamesToRecapGames(collectionGames: CollectionGame[]): RecapGame[] {
+  return collectionGames.map((game) => {
+    const logged = parseDate(game.completion_date) ?? parseEpochDate(String(game.added_at || ''))
+    const released = parseDate(game.release_date)
+    const rating =
+      game.user_rating === null ? 0 : Math.round(Math.max(0, Math.min(10, game.user_rating)) * 10) / 10
+    const playtimeMinutes =
+      game.playtime_minutes === null ? 0 : Math.max(0, Math.round(game.playtime_minutes))
+
+    return {
+      id: `collection-${game.id}`,
+      name: game.name,
+      platform: game.platforms[0] ?? 'Unknown',
+      releaseDate: released?.iso ?? null,
+      addedOn: logged?.iso ?? null,
+      addedYear: logged?.year ?? null,
+      addedMonthIndex: logged?.monthIndex ?? null,
+      userRating: rating,
+      playtimeMinutes,
+      genres: game.genres,
+      developers: game.developers,
+      imageUrl: normalizeImageUrl(game.image_url_medium),
+    }
+  })
 }
 
 export function getYearGames(games: RecapGame[], year = RECAP_YEAR) {

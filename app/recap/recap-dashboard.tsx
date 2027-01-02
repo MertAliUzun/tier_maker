@@ -24,6 +24,7 @@ import {
   YAxis,
 } from 'recharts'
 import {
+  collectionGamesToRecapGames,
   formatHours,
   formatNumber,
   getDeveloperBreakdown,
@@ -56,11 +57,13 @@ import {
   type ReleaseEraId,
 } from '../../lib/recap'
 import { DEFAULT_ANIME_LIST_URL } from '../../lib/myanimelist'
+import { COLLECTION_STORAGE_KEY, parseStoredGames } from '../collection/types'
 import { AnimeRecap } from './recap-anime'
 import { MoviesRecap } from './recap-movies'
 import { RecapCover, RecapImportControls, RecapScopeSwitch, type RecapMode } from './recap-ui'
 
 const DEFAULT_GAMES_SOURCE = 'data/games.csv'
+const COLLECTION_SOURCE = 'Your collection'
 const DEFAULT_MOVIES_SOURCE = 'data/movies.csv'
 const DEFAULT_ANIME_SOURCE = DEFAULT_ANIME_LIST_URL
 
@@ -1123,6 +1126,26 @@ export function RecapDashboard({
     }
   }
 
+  function handleCollectionImport() {
+    try {
+      const collectionGames = parseStoredGames(window.localStorage.getItem(COLLECTION_STORAGE_KEY))
+      if (collectionGames.length === 0) {
+        throw new RecapCsvError('No games found in your collection yet. Add games on the Collection page first.')
+      }
+      const converted = collectionGamesToRecapGames(collectionGames)
+      setGames(converted)
+      setSource(COLLECTION_SOURCE)
+      setImportError('')
+      setMode('games')
+      setScope(getYearGames(converted).length > 0 ? 'year' : 'all')
+    } catch (error) {
+      setImportError(
+        error instanceof RecapCsvError ? error.message : 'Your collection could not be read. Try again.',
+      )
+      setMode('games')
+    }
+  }
+
   async function handleMoviesUpload(event: ChangeEvent<HTMLInputElement>) {
     const input = event.currentTarget
     const file = input.files?.[0]
@@ -1271,6 +1294,7 @@ export function RecapDashboard({
       mode={mode}
       onModeChange={setMode}
       onGamesFile={handleGamesUpload}
+      onCollectionImport={handleCollectionImport}
       onMoviesFile={handleMoviesUpload}
       animeProfile={animeProfile}
       onAnimeProfileChange={setAnimeProfile}
@@ -1357,7 +1381,7 @@ export function RecapDashboard({
                 </>
               ) : (
                 <>
-                  Add rows with an <code>added_on</code> date in {RECAP_YEAR} to <code>data/games.csv</code>, or import
+                  Add rows with a <code>completion_date</code> in {RECAP_YEAR} to <code>data/games.csv</code>, or import
                   a CSV with the same columns to build your recap.
                 </>
               )}
