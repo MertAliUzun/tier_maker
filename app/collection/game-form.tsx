@@ -5,6 +5,7 @@ import type { FormEvent, KeyboardEvent } from 'react'
 import useSWR from 'swr'
 import { Bookmark, Check, CircleCheck, CircleSlash, Gamepad2, Plus, Search, Trash2, X } from 'lucide-react'
 import { DateField } from './date-field'
+import { HypeRating } from './hype-rating'
 import { PlaytimeField } from './playtime-field'
 import { StarRating } from './star-rating'
 import { TagInput } from './tag-input'
@@ -49,6 +50,7 @@ type GameFormState = {
   developers: string[]
   publishers: string[]
   user_rating: number | null
+  hype_score: number | null
   played_status: PlayedStatus
   completion_date: string
   difficulty: string
@@ -77,6 +79,7 @@ function toFormState(game: CollectionGame): GameFormState {
     developers: game.developers,
     publishers: game.publishers,
     user_rating: game.user_rating,
+    hype_score: game.hype_score,
     played_status: game.played_status,
     completion_date: game.completion_date,
     difficulty: game.difficulty,
@@ -213,6 +216,10 @@ export function GameForm({ game, isNew, onSave, onDelete, onClose }: GameFormPro
         form.user_rating === null
           ? null
           : Math.min(10, Math.max(0, Math.round(form.user_rating * 2) / 2)),
+      hype_score:
+        form.hype_score === null
+          ? null
+          : Math.min(5, Math.max(0, Math.round(form.hype_score * 2) / 2)),
       played_status: form.played_status,
       completion_date: form.completion_date.trim(),
       difficulty: form.difficulty,
@@ -251,6 +258,7 @@ export function GameForm({ game, isNew, onSave, onDelete, onClose }: GameFormPro
         </header>
 
         <form className="collection-form" onSubmit={handleSubmit} noValidate>
+          {isNew && (
           <div
             className={`collection-search${isSearchCollapsed ? ' is-collapsed' : ''}`}
             onMouseDown={() => {
@@ -351,6 +359,7 @@ export function GameForm({ game, isNew, onSave, onDelete, onClose }: GameFormPro
               </p>
             )}
           </div>
+          )}
 
           <div className="collection-form-grid collection-panel collection-details">
             <p className="collection-panel-title">Game details</p>
@@ -518,13 +527,23 @@ export function GameForm({ game, isNew, onSave, onDelete, onClose }: GameFormPro
               />
             </div>
 
-            <div className="collection-field collection-rating-field">
-              <span className="collection-field-label">Your rating</span>
-              <StarRating
-                value={form.user_rating}
-                onChange={(value) => update('user_rating', value)}
-              />
-            </div>
+            {form.played_status === 'wishlist' ? (
+              <div className="collection-field collection-rating-field">
+                <span className="collection-field-label">Hype</span>
+                <HypeRating
+                  value={form.hype_score}
+                  onChange={(value) => update('hype_score', value)}
+                />
+              </div>
+            ) : (
+              <div className="collection-field collection-rating-field">
+                <span className="collection-field-label">Your rating</span>
+                <StarRating
+                  value={form.user_rating}
+                  onChange={(value) => update('user_rating', value)}
+                />
+              </div>
+            )}
 
             <div className="collection-field">
               <label htmlFor="game-notes">Notes</label>

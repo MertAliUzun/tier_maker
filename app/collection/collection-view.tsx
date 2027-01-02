@@ -10,6 +10,7 @@ import {
   Download,
   GalleryVerticalEnd,
   Gamepad2,
+  Heart,
   ImageDown,
   LayoutGrid,
   Layers3,
@@ -20,7 +21,7 @@ import {
 import { toPng } from 'html-to-image'
 import { csvToGames, gamesToCsv, mergeCollectionGames } from './csv'
 import { GameForm } from './game-form'
-import { RatingStars } from './rating-stars'
+import { HypeHearts, RatingStars } from './rating-stars'
 import {
   COLLECTION_STORAGE_KEY,
   createEmptyGame,
@@ -32,7 +33,7 @@ import {
 } from './types'
 
 type FormTarget = { mode: 'add' } | { mode: 'edit'; gameId: string }
-type SortKey = 'title' | 'release_date' | 'user_rating' | 'playtime' | 'completion_date'
+type SortKey = 'title' | 'release_date' | 'score' | 'playtime' | 'completion_date'
 type SortDirection = 'asc' | 'desc'
 type ViewMode = 'card' | 'poster'
 
@@ -71,10 +72,16 @@ const SECTION_TABS: SectionTab[] = [
 const SORT_OPTIONS: { key: SortKey; label: string }[] = [
   { key: 'title', label: 'Title' },
   { key: 'release_date', label: 'Release date' },
-  { key: 'user_rating', label: 'User score' },
+  { key: 'score', label: 'User score' },
   { key: 'playtime', label: 'Playtime' },
   { key: 'completion_date', label: 'Completion date' },
 ]
+
+const WISHLIST_SCORE_LABEL = 'Hype score'
+
+function sortOptionLabel(option: { key: SortKey; label: string }, status: PlayedStatus) {
+  return option.key === 'score' && status === 'wishlist' ? WISHLIST_SCORE_LABEL : option.label
+}
 
 const VIEW_OPTIONS: { key: ViewMode; label: string; icon: typeof LayoutGrid }[] = [
   { key: 'card', label: 'Card', icon: LayoutGrid },
@@ -85,7 +92,7 @@ function formatNumber(value: number) {
   return Math.round(value * 10) / 10
 }
 
-function sortValue(game: CollectionGame, key: SortKey) {
+function sortValue(game: CollectionGame, key: SortKey, status: PlayedStatus) {
   switch (key) {
     case 'title':
       return game.name
@@ -93,18 +100,23 @@ function sortValue(game: CollectionGame, key: SortKey) {
       return game.release_date || null
     case 'completion_date':
       return game.completion_date || null
-    case 'user_rating':
-      return game.user_rating
+    case 'score':
+      return status === 'wishlist' ? game.hype_score : game.user_rating
     case 'playtime':
       return game.playtime_minutes
   }
 }
 
-function sortGames(games: CollectionGame[], key: SortKey, direction: SortDirection) {
+function sortGames(
+  games: CollectionGame[],
+  key: SortKey,
+  direction: SortDirection,
+  status: PlayedStatus,
+) {
   const factor = direction === 'asc' ? 1 : -1
   return [...games].sort((a, b) => {
-    const aValue = sortValue(a, key)
-    const bValue = sortValue(b, key)
+    const aValue = sortValue(a, key, status)
+    const bValue = sortValue(b, key, status)
     // Games without a value for the chosen field always sink to the bottom.
     if (aValue === null && bValue === null) return a.name.localeCompare(b.name)
     if (aValue === null) return 1
@@ -290,8 +302,8 @@ export function CollectionView() {
   )
 
   const sortedGames = useMemo(
-    () => sortGames(statusGames, sortKey, sortDirection),
-    [statusGames, sortKey, sortDirection],
+    () => sortGames(statusGames, sortKey, sortDirection, activeStatus),
+    [statusGames, sortKey, sortDirection, activeStatus],
   )
 
   if (!isMounted) return null
@@ -436,6 +448,7 @@ export function CollectionView() {
                 </span>
                 {SORT_OPTIONS.map((option) => {
                   const isActive = option.key === sortKey
+                  const label = sortOptionLabel(option, activeStatus)
                   const directionLabel = sortDirection === 'asc' ? 'ascending' : 'descending'
                   return (
                     <button
@@ -445,12 +458,12 @@ export function CollectionView() {
                       aria-pressed={isActive}
                       title={
                         isActive
-                          ? `Sorted by ${option.label}, ${directionLabel}. Select again to reverse.`
-                          : `Sort by ${option.label}`
+                          ? `Sorted by ${label}, ${directionLabel}. Select again to reverse.`
+                          : `Sort by ${label}`
                       }
                       onClick={() => handleSortSelect(option.key)}
                     >
-                      {option.label}
+                      {label}
                       {isActive &&
                         (sortDirection === 'asc' ? (
                           <ArrowUp aria-hidden="true" size={12} />
@@ -485,50 +498,67 @@ export function CollectionView() {
               className={`collection-grid${isPosterView ? ' is-poster' : ''}`}
               aria-label={`${activeTab.label} games`}
             >
-              {sortedGames.map((game) => (
-                <li key={game.id}>
-                  <button
-                    type="button"
-                    className={`collection-card${isPosterView ? ' collection-card-poster' : ''}`}
-                    aria-label={`Edit ${game.name}${
-                      game.user_rating !== null
-                        ? `, rated ${formatNumber(game.user_rating)} out of 10`
-                        : ''
-                    }`}
-                    onClick={() => setFormTarget({ mode: 'edit', gameId: game.id })}
-                  >
-                    <span className="collection-card-media">
-                      {isSafeImageUrl(game.image_url_medium) ? (
-                        <img
-                          src={game.image_url_medium}
-                          alt=""
-                          loading="lazy"
-                          crossOrigin="anonymous"
-                          onError={(event) => {
-                            event.currentTarget.style.display = 'none'
-                          }}
-                        />
-                      ) : (
-                        <span className="collection-card-placeholder" aria-hidden="true">
-                          <Gamepad2 size={26} />
-                        </span>
-                      )}
-                      {isPosterView && game.user_rating !== null && (
-                        <span className="collection-card-rating">
-                          <Star aria-hidden="true" size={11} />
-                          {formatNumber(game.user_rating)}
-                        </span>
-                      )}
-                    </span>
-                    {!isPosterView && (
-                      <span className="collection-card-body">
-                        <span className="collection-card-title">{game.name}</span>
-                        {game.user_rating !== null && <RatingStars value={game.user_rating} />}
+              {sortedGames.map((game) => {
+                const isWishlist = activeStatus === 'wishlist'
+                const scoreValue = isWishlist ? game.hype_score : game.user_rating
+                return (
+                  <li key={game.id}>
+                    <button
+                      type="button"
+                      className={`collection-card${isPosterView ? ' collection-card-poster' : ''}`}
+                      aria-label={`Edit ${game.name}${
+                        scoreValue !== null
+                          ? isWishlist
+                            ? `, hype ${formatNumber(scoreValue)} out of 5`
+                            : `, rated ${formatNumber(scoreValue)} out of 10`
+                          : ''
+                      }`}
+                      onClick={() => setFormTarget({ mode: 'edit', gameId: game.id })}
+                    >
+                      <span className="collection-card-media">
+                        {isSafeImageUrl(game.image_url_medium) ? (
+                          <img
+                            src={game.image_url_medium}
+                            alt=""
+                            loading="lazy"
+                            crossOrigin="anonymous"
+                            onError={(event) => {
+                              event.currentTarget.style.display = 'none'
+                            }}
+                          />
+                        ) : (
+                          <span className="collection-card-placeholder" aria-hidden="true">
+                            <Gamepad2 size={26} />
+                          </span>
+                        )}
+                        {isPosterView && scoreValue !== null && (
+                          <span
+                            className={`collection-card-rating${isWishlist ? ' is-hype' : ''}`}
+                          >
+                            {isWishlist ? (
+                              <Heart aria-hidden="true" size={11} />
+                            ) : (
+                              <Star aria-hidden="true" size={11} />
+                            )}
+                            {formatNumber(scoreValue)}
+                          </span>
+                        )}
                       </span>
-                    )}
-                  </button>
-                </li>
-              ))}
+                      {!isPosterView && (
+                        <span className="collection-card-body">
+                          <span className="collection-card-title">{game.name}</span>
+                          {scoreValue !== null &&
+                            (isWishlist ? (
+                              <HypeHearts value={scoreValue} />
+                            ) : (
+                              <RatingStars value={scoreValue} />
+                            ))}
+                        </span>
+                      )}
+                    </button>
+                  </li>
+                )
+              })}
             </ul>
           </>
         )}

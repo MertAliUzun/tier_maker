@@ -1376,6 +1376,8 @@ body {
   --ui-accent: #4f8fe8;
   --ui-accent-ink: #ffffff;
   --ui-star: #c98a12;
+  --ui-heart: #d93a45;
+  --ui-heart-ink: #ffffff;
   min-height: 100vh;
   background: var(--ui-bg);
   color: var(--ui-text);
@@ -1399,6 +1401,7 @@ body {
   --ui-accent: #78a9f2;
   --ui-accent-ink: #111318;
   --ui-star: #f2c14e;
+  --ui-heart: #f0565c;
   background: var(--ui-bg);
   color: var(--ui-text);
 }
@@ -2407,6 +2410,18 @@ body {
   margin: 0;
   padding: 34px 0 14px;
   list-style: none;
+}
+
+.recap-hero-hand-games {
+  transform: translateY(-26px);
+}
+
+.recap-hero-hand-games .recap-hand-deck {
+  --card-w: min(188px, calc((100cqw - 40px) / 2.9));
+}
+
+.recap-hero-hand-games .recap-hand-deck[data-count='7'] {
+  --card-w: min(176px, calc((100cqw - 36px) / 3.35));
 }
 
 .recap-hand-deck[data-count='7'] {
@@ -4610,6 +4625,18 @@ body {
     --card-w: min(92px, calc((100cqw - 44px) / 4.06));
   }
 
+  .recap-hero-hand-games {
+    transform: translateY(-14px);
+  }
+
+  .recap-hero-hand-games .recap-hand-deck {
+    --card-w: min(124px, calc((100cqw - 48px) / 3.1));
+  }
+
+  .recap-hero-hand-games .recap-hand-deck[data-count='7'] {
+    --card-w: min(100px, calc((100cqw - 44px) / 3.7));
+  }
+
   .recap-hand-deck[data-count='7'] .recap-hand-meta {
     padding: 8px 7px 7px;
   }
@@ -6799,6 +6826,15 @@ body {
   width: var(--star-size);
   height: var(--star-size);
   fill: currentColor;
+}
+
+.collection-hearts .collection-star-fill {
+  color: var(--ui-heart);
+}
+
+.collection-card-rating.is-hype {
+  background: var(--ui-heart);
+  color: var(--ui-heart-ink);
 }
 
 .collection-star-half {

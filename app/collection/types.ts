@@ -31,6 +31,7 @@ export type CollectionGame = {
   publishers: string[]
   image_url_medium: string
   user_rating: number | null
+  hype_score: number | null
   played_status: PlayedStatus
   completion_date: string
   difficulty: string
@@ -55,6 +56,7 @@ export function createEmptyGame(): CollectionGame {
     publishers: [],
     image_url_medium: '',
     user_rating: null,
+    hype_score: null,
     played_status: DEFAULT_PLAYED_STATUS,
     completion_date: '',
     difficulty: '',
@@ -137,6 +139,11 @@ function asOptionalNumber(value: unknown, min: number, max: number) {
   return Math.min(max, Math.max(min, value))
 }
 
+function asHalfStepNumber(value: unknown, max: number) {
+  const parsed = asOptionalNumber(value, 0, max)
+  return parsed === null ? null : Math.round(parsed * 2) / 2
+}
+
 function parsePlaytimeMinutes(raw: Record<string, unknown>) {
   if (typeof raw.playtime_minutes === 'number') {
     return asOptionalNumber(Math.round(raw.playtime_minutes), 0, MAX_PLAYTIME_MINUTES)
@@ -168,6 +175,7 @@ export function parseCollectionGame(value: unknown): CollectionGame | null {
     publishers: asStringArray(raw.publishers),
     image_url_medium: asString(raw.image_url_medium).slice(0, 500),
     user_rating: asOptionalNumber(raw.user_rating, 0, 10),
+    hype_score: asHalfStepNumber(raw.hype_score, 5),
     played_status: asPlayedStatus(raw.played_status),
     completion_date: asIsoDate(raw.completion_date),
     difficulty: asString(raw.difficulty).slice(0, 40),

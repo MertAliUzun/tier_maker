@@ -1433,7 +1433,10 @@ export function RecapDashboard({
                 ) : null}
               </div>
 
-              <aside className="recap-hero-hand" aria-label="Your highest-rated games">
+              <aside
+                className="recap-hero-hand recap-hero-hand-games"
+                aria-label="Your highest-rated games"
+              >
                 <ol
                   className="recap-hand-deck"
                   data-count={heroTopGames.length}

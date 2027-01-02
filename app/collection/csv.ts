@@ -13,6 +13,7 @@ export const COLLECTION_CSV_COLUMNS = [
   'publishers',
   'image_url_medium',
   'user_rating',
+  'hype_score',
   'played_status',
   'completion_date',
   'difficulty',
@@ -53,6 +54,7 @@ function gameToRow(game: CollectionGame) {
     publishers: listToCell(game.publishers),
     image_url_medium: game.image_url_medium,
     user_rating: game.user_rating === null ? '' : String(game.user_rating),
+    hype_score: game.hype_score === null ? '' : String(game.hype_score),
     played_status: game.played_status,
     completion_date: game.completion_date,
     difficulty: game.difficulty,
@@ -141,6 +143,7 @@ export function csvToGames(text: string): CollectionGame[] {
       } else if (
         header === 'igdb_id' ||
         header === 'user_rating' ||
+        header === 'hype_score' ||
         header === 'playtime_minutes' ||
         header === 'playtime' ||
         header === 'added_at'
